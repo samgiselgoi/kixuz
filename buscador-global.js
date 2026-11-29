@@ -36,7 +36,7 @@
                 position: absolute;
                 top: calc(100% + 10px);
                 right: 0;
-                width: 310px;
+                width: 325px;
                 max-width: 88vw;
                 background: #1F1135;
                 border: 1px solid rgba(45, 212, 196, 0.55);
@@ -86,7 +86,7 @@
             }
             .kixuz-search-results {
                 margin-top: 8px;
-                max-height: 260px;
+                max-height: 280px;
                 overflow-y: auto;
                 display: flex;
                 flex-direction: column;
@@ -120,25 +120,48 @@
 
     async function obtenerCatalogoBusqueda() {
         const mapa = new Map();
-        const add = p => {
+        const add = (p, origen = 'Personaje') => {
             if (!p) return;
-            const h = normH(p.handle || p.usuario || '');
-            const n = String(p.nombre || h.replace(/^@/, '')).trim();
-            if (!h || h === '@cypher_hacker' || h === '@nuevo_personaje') return;
-            if (!mapa.has(h)) mapa.set(h, { nombre: n, handle: h });
+            const rawHandle = p.handle || p.usuario || p.nombreMaestro || '';
+            const h = normH(rawHandle);
+            const n = String(p.nombre || p.nombreMaestro || h.replace(/^@/, '')).trim();
+            if (!h || h === '@cypher_hacker' || h === '@nuevo_personaje' || h === '@sin_ficha') return;
+            if (!mapa.has(h)) {
+                mapa.set(h, { nombre: n, handle: h, tipo: origen });
+            }
         };
 
         try {
             const loc = JSON.parse(localStorage.getItem('kixuz_subpersonajes') || '[]');
-            if (Array.isArray(loc)) loc.forEach(add);
+            if (Array.isArray(loc)) loc.forEach(p => add(p, 'Personaje'));
         } catch {}
 
         if (window.KIXUZ_DB?.listarPersonajesPublicos) {
             try {
                 const pubs = await window.KIXUZ_DB.listarPersonajesPublicos();
-                if (Array.isArray(pubs)) pubs.forEach(add);
+                if (Array.isArray(pubs)) {
+                    pubs.forEach(p => add(p, p.esCuentaMaestra ? 'Cuenta' : 'Personaje'));
+                }
             } catch {}
         }
+
+        if (window.KIXUZ_DB?.configurado && window.KIXUZ_DB?.db) {
+            try {
+                const { collection, getDocs } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+                const snapChars = await getDocs(collection(window.KIXUZ_DB.db, 'personajes'));
+                snapChars.forEach(d => add({ id: d.id, ...d.data() }, 'Personaje'));
+
+                const snapCuentas = await getDocs(collection(window.KIXUZ_DB.db, 'cuentas'));
+                snapCuentas.forEach(d => {
+                    const c = d.data() || {};
+                    const nombreC = String(c.nombreMaestro || '').trim();
+                    if (nombreC) {
+                        add({ nombre: nombreC, handle: normH(nombreC), esCuentaMaestra: true }, 'Cuenta');
+                    }
+                });
+            } catch {}
+        }
+
         return Array.from(mapa.values());
     }
 
@@ -155,7 +178,7 @@
         wrap.id = 'kixuzSearchWrap';
         wrap.className = 'kixuz-search-wrap';
         wrap.innerHTML = `
-            <button type="button" class="kixuz-search-toggle" id="kixuzSearchToggle" title="Buscar personajes o universos" aria-label="Buscar">
+            <button type="button" class="kixuz-search-toggle" id="kixuzSearchToggle" title="Buscar personajes, usuarios o universos" aria-label="Buscar">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="11" cy="11" r="7"/>
                     <line x1="20" y1="20" x2="16.2" y2="16.2"/>
@@ -163,7 +186,7 @@
             </button>
             <div class="kixuz-search-popover" id="kixuzSearchPopover">
                 <div class="kixuz-search-input-row">
-                    <input type="text" id="kixuzSearchInput" placeholder="Buscar personaje o #universo..." autocomplete="off">
+                    <input type="text" id="kixuzSearchInput" placeholder="Buscar usuario, personaje o #universo..." autocomplete="off">
                     <button type="button" class="kixuz-search-clear" id="kixuzSearchClear" aria-label="Limpiar">✕</button>
                 </div>
                 <div class="kixuz-search-results" id="kixuzSearchResults"></div>
@@ -180,8 +203,8 @@
         const resultsEl = document.getElementById('kixuzSearchResults');
 
         async function renderResultados() {
-            const q = input.value.trim().toLowerCase();
-            clearBtn.style.display = q ? 'inline-block' : 'none';
+            const q = input.value.trim().toLowerCase().replace(/^@+/, '');
+            clearBtn.style.display = input.value.trim() ? 'inline-block' : 'none';
             if (!q) {
                 resultsEl.innerHTML = `<div style="font-size:12px;opacity:0.7;padding:4px 2px;">Escribí un nombre, @usuario o #universo.</div>`;
                 return;
@@ -191,21 +214,21 @@
                 resultsEl.innerHTML = `
                     <a class="kixuz-search-item" href="universo.html?u=${encodeURIComponent(slug)}">
                         <span><strong>#${esc(slug)}</strong></span>
-                        <span style="opacity:0.75;font-size:11px;">Ir a Universo</span>
+                        <span style="opacity:0.75;font-size:11px;">Universo</span>
                     </a>
                 `;
                 return;
             }
             const lista = await obtenerCatalogoBusqueda();
             const filtrados = lista.filter(p =>
-                p.nombre.toLowerCase().includes(q) || p.handle.toLowerCase().includes(q)
-            ).slice(0, 8);
+                p.nombre.toLowerCase().includes(q) || p.handle.toLowerCase().replace(/^@/, '').includes(q)
+            ).slice(0, 12);
 
             resultsEl.innerHTML = filtrados.length
                 ? filtrados.map(p => `
                     <a class="kixuz-search-item" href="perfil.html?char=${encodeURIComponent(p.handle)}">
                         <span><strong>${esc(p.nombre)}</strong> <span style="opacity:0.75;">${esc(p.handle)}</span></span>
-                        <span style="opacity:0.75;font-size:11px;">Perfil</span>
+                        <span style="opacity:0.75;font-size:11px;">${esc(p.tipo)}</span>
                     </a>
                 `).join('')
                 : `<div style="font-size:12px;opacity:0.7;padding:4px 2px;">Sin resultados para "${esc(input.value)}".</div>`;
