@@ -27,10 +27,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = window.KIXUZ_FIREBASE_CONFIG || {
-    apiKey: "AIzaSyDummyKeyKixuzRol000000000000000",
+    apiKey: "PEGA_AQUI_TU_API_KEY_REAL_DE_FIREBASE",
     authDomain: "kixuz-rol.firebaseapp.com",
     projectId: "kixuz-rol",
-    storageBucket: "kixuz-rol.appspot.com",
+    storageBucket: "kixuz-rol.firebasestorage.app",
     messagingSenderId: "000000000000",
     appId: "1:000000000000:web:0000000000000000000000"
 };
@@ -38,7 +38,8 @@ const firebaseConfig = window.KIXUZ_FIREBASE_CONFIG || {
 const configurado = Boolean(
     firebaseConfig &&
     firebaseConfig.apiKey &&
-    !String(firebaseConfig.apiKey).includes("DummyKey")
+    !String(firebaseConfig.apiKey).includes("DummyKey") &&
+    !String(firebaseConfig.apiKey).includes("PEGA_AQUI_")
 );
 
 let app = null;
