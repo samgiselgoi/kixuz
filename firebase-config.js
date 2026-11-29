@@ -1,45 +1,45 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
     getAuth,
-    onAuthStateChanged,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
     signOut,
+    onAuthStateChanged,
     updateProfile
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
     getFirestore,
     collection,
+    addDoc,
+    getDocs,
+    getDoc,
     doc,
     setDoc,
-    getDoc,
-    getDocs,
     deleteDoc,
-    addDoc,
     updateDoc,
+    increment,
+    arrayUnion,
     query,
     where,
     orderBy,
-    limit,
     onSnapshot,
-    serverTimestamp,
-    increment
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const firebaseConfig = window.KIXUZ_FIREBASE_CONFIG || {
-    apiKey: "PEGA_AQUI_TU_API_KEY_REAL_DE_FIREBASE",
+const firebaseConfig = {
+    apiKey: "AIzaSyBpCcFOBm8smfGe8bR8eAk04h9_b3g1ScU",
     authDomain: "kixuz-rol.firebaseapp.com",
     projectId: "kixuz-rol",
     storageBucket: "kixuz-rol.firebasestorage.app",
-    messagingSenderId: "000000000000",
-    appId: "1:000000000000:web:0000000000000000000000"
+    messagingSenderId: "430394972675",
+    appId: "1:430394972675:web:6811861650fde334c00c36"
 };
 
 const configurado = Boolean(
     firebaseConfig &&
     firebaseConfig.apiKey &&
     !String(firebaseConfig.apiKey).includes("DummyKey") &&
-    !String(firebaseConfig.apiKey).includes("PEGA_AQUI_")
+    !String(firebaseConfig.apiKey).includes("TU_API_KEY")
 );
 
 let app = null;
@@ -52,14 +52,17 @@ if (configurado) {
     db = getFirestore(app);
 }
 
-const norm = v => String(v || "").trim().toLowerCase();
-const normHandle = v => {
-    const s = norm(v).replace(/^@+/, "").replace(/\s+/g, "_");
-    return s ? "@" + s : "";
-};
+function normalizarId(val) {
+    return String(val || "").trim().toLowerCase();
+}
+
+function normalizarHandle(val) {
+    const limp = normalizarId(val).replace(/^@+/, "").replace(/\s+/g, "_");
+    return limp ? "@" + limp : "";
+}
 
 function normalizarFichaPersonaje(raw = {}) {
-    const handle = normHandle(raw.handle || raw.usuario || raw.nombre || "");
+    const handle = normalizarHandle(raw.handle || raw.usuario || raw.nombre || "");
     const nombre = String(raw.nombre || handle.replace(/^@/, "") || "Personaje").trim();
     return {
         ...raw,
@@ -81,217 +84,640 @@ function normalizarFichaPersonaje(raw = {}) {
     };
 }
 
-function leerLocales() {
-    try {
-        const arr = JSON.parse(localStorage.getItem("kixuz_subpersonajes") || "[]");
-        if (!Array.isArray(arr)) return [];
-        return arr
-            .filter(p => p && !p.esPlaceholder && normHandle(p.handle) !== "@cypher_hacker")
-            .map(normalizarFichaPersonaje);
-    } catch {
-        return [];
-    }
+function esCuentaKixuz(perfilCuenta, user) {
+    const nombre = normalizarId(perfilCuenta?.nombreMaestro || user?.displayName || "");
+    const email = normalizarId(perfilCuenta?.email || user?.email || "");
+    return perfilCuenta?.rolSistema === "admin" || nombre === "kixuz" || email.startsWith("kixuz@");
 }
 
-function guardarLocales(lista) {
+function guardarLocalListaYActivo(personaje) {
     try {
-        localStorage.setItem("kixuz_subpersonajes", JSON.stringify(lista));
+        const ficha = normalizarFichaPersonaje(personaje);
+        const existentes = JSON.parse(localStorage.getItem("kixuz_subpersonajes") || "[]");
+        const filtrados = existentes.filter(
+            p => normalizarId(p.handle) !== normalizarId(ficha.handle)
+        );
+        filtrados.push(ficha);
+        localStorage.setItem("kixuz_subpersonajes", JSON.stringify(filtrados));
+        localStorage.setItem("kixuz_personaje_activo", JSON.stringify(ficha));
     } catch {}
 }
 
 window.KIXUZ_DB = {
+    activo: configurado,
     configurado,
     auth,
     db,
     usuarioActual: null,
     perfilCuenta: null,
     esAdmin: false,
-
     normalizarFichaPersonaje,
 
-    async registrarCuenta({ email, password, nombreMaestro }) {
+    obtenerIdentificadoresPersonajeActivo() {
+        const ids = new Set();
+        const activeHandle = normalizarHandle(window.KIXUZ_ACTIVE_CHAR?.handle || "");
+        if (activeHandle && activeHandle !== "@nuevo_personaje") {
+            ids.add(activeHandle);
+            ids.add(activeHandle.replace(/^@/, ""));
+        }
+        try {
+            const activoLocal = JSON.parse(localStorage.getItem("kixuz_personaje_activo") || "null");
+            if (activoLocal?.handle) {
+                const h = normalizarHandle(activoLocal.handle);
+                ids.add(h);
+                ids.add(h.replace(/^@/, ""));
+            }
+        } catch {}
+        return ids;
+    },
+
+    obtenerMisIdentificadores() {
+        const ids = this.obtenerIdentificadoresPersonajeActivo();
+        const miUid = normalizarId(auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "");
+        if (miUid) ids.add(miUid);
+
+        const miEmail = normalizarId(auth?.currentUser?.email || this.perfilCuenta?.email || "");
+        if (miEmail) ids.add(miEmail);
+
+        const apodo = normalizarId(this.perfilCuenta?.nombreMaestro || "");
+        if (apodo) {
+            ids.add(apodo);
+            const apodoHandle = normalizarHandle(apodo);
+            if (apodoHandle) {
+                ids.add(apodoHandle);
+                ids.add(apodoHandle.replace(/^@/, ""));
+            }
+        }
+        return ids;
+    },
+
+    esDuenioDePersonaje(personaje = null) {
+        if (!personaje || personaje.esCuentaMaestra) return false;
+        if (this.esAdmin) return true;
+
+        const miUid = normalizarId(auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "");
+        const duenioUid = normalizarId(personaje.uidMaestro || "");
+
+        if (duenioUid && miUid) return duenioUid === miUid;
+        if (duenioUid && !miUid) return false;
+
+        try {
+            const locales = JSON.parse(localStorage.getItem("kixuz_subpersonajes") || "[]");
+            return locales.some(p => normalizarId(p.handle) === normalizarId(personaje.handle));
+        } catch {
+            return false;
+        }
+    },
+
+    async cargarPerfilCuenta(userOrUid) {
+        const user = typeof userOrUid === "string"
+            ? (auth?.currentUser || { uid: userOrUid })
+            : userOrUid;
+        if (!configurado || !user?.uid) {
+            this.perfilCuenta = null;
+            this.esAdmin = false;
+            return null;
+        }
+        try {
+            const snap = await getDoc(doc(db, "cuentas", user.uid));
+            const data = snap.exists() ? snap.data() : {};
+            const admin = esCuentaKixuz(data, user);
+            if (admin && data.rolSistema !== "admin") {
+                await setDoc(doc(db, "cuentas", user.uid), { rolSistema: "admin" }, { merge: true });
+                data.rolSistema = "admin";
+            }
+            this.perfilCuenta = { uid: user.uid, email: user.email || data.email || "", ...data };
+            this.esAdmin = admin;
+            window.dispatchEvent(new Event("kixuz:sesion-actualizada"));
+            return this.perfilCuenta;
+        } catch {
+            this.esAdmin = esCuentaKixuz(null, user);
+            return null;
+        }
+    },
+
+    puedeEliminar(autorUid = "", autorHandle = "") {
+        if (this.esAdmin) return true;
+        const ids = this.obtenerMisIdentificadores();
+        if (autorUid && ids.has(normalizarId(autorUid))) return true;
+        if (autorHandle && ids.has(normalizarId(autorHandle))) return true;
+        return false;
+    },
+
+    async registrarCuenta(emailOrObj, passwordArg, nombreMaestroArg) {
+        const email = typeof emailOrObj === "object" ? emailOrObj.email : emailOrObj;
+        const password = typeof emailOrObj === "object" ? emailOrObj.password : passwordArg;
+        const nombreMaestro = typeof emailOrObj === "object" ? emailOrObj.nombreMaestro : nombreMaestroArg;
+        const esKixuz = normalizarId(nombreMaestro) === "kixuz";
+
         if (!configurado) throw new Error("Firebase no configurado.");
+
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         if (nombreMaestro) {
-            await updateProfile(cred.user, { displayName: nombreMaestro });
+            try { await updateProfile(cred.user, { displayName: nombreMaestro }); } catch {}
         }
-        const esAdmin = norm(nombreMaestro) === "kixuz";
-        const perfil = {
-            uid: cred.user.uid,
-            email,
+        this.usuarioActual = cred.user;
+        localStorage.removeItem("kixuz_subpersonajes");
+        localStorage.removeItem("kixuz_personaje_activo");
+
+        const cuentaDoc = {
             nombreMaestro: nombreMaestro || email.split("@")[0],
+            email,
             privacidad: "privada",
-            rolSistema: esAdmin ? "admin" : "usuario",
+            rolSistema: esKixuz ? "admin" : "user",
             creadoEn: serverTimestamp()
         };
-        await setDoc(doc(db, "cuentas", cred.user.uid), perfil, { merge: true });
-        this.usuarioActual = cred.user;
-        this.perfilCuenta = perfil;
-        this.esAdmin = esAdmin;
+        await setDoc(doc(db, "cuentas", cred.user.uid), cuentaDoc, { merge: true });
+        this.perfilCuenta = { uid: cred.user.uid, ...cuentaDoc };
+        this.esAdmin = esKixuz;
+        window.dispatchEvent(new Event("kixuz:sesion-actualizada"));
         return cred.user;
     },
 
-    async iniciarSesion({ email, password }) {
+    async iniciarSesion(emailOrObj, passwordArg) {
+        const email = typeof emailOrObj === "object" ? emailOrObj.email : emailOrObj;
+        const password = typeof emailOrObj === "object" ? emailOrObj.password : passwordArg;
+
         if (!configurado) throw new Error("Firebase no configurado.");
+
         const cred = await signInWithEmailAndPassword(auth, email, password);
         this.usuarioActual = cred.user;
-        await this.cargarPerfilCuenta(cred.user.uid);
+        await this.cargarPerfilCuenta(cred.user);
         await this.cargarSubpersonajes();
         return cred.user;
     },
 
     async cerrarSesion() {
+        localStorage.removeItem("kixuz_subpersonajes");
+        localStorage.removeItem("kixuz_personaje_activo");
         if (configurado && auth) await signOut(auth);
         this.usuarioActual = null;
         this.perfilCuenta = null;
         this.esAdmin = false;
-    },
-
-    async cargarPerfilCuenta(uid) {
-        if (!configurado || !uid) return null;
-        try {
-            const snap = await getDoc(doc(db, "cuentas", uid));
-            if (snap.exists()) {
-                const data = snap.data();
-                this.perfilCuenta = { uid, ...data };
-                this.esAdmin = data.rolSistema === "admin" || norm(data.nombreMaestro) === "kixuz";
-                return this.perfilCuenta;
-            }
-        } catch {}
-        return null;
-    },
-
-    async cargarSubpersonajes() {
-        const locales = leerLocales();
-        if (!configurado || !this.usuarioActual?.uid) {
-            window.dispatchEvent(new Event("kixuz:personajes-actualizados"));
-            return locales;
-        }
-        try {
-            const uid = this.usuarioActual.uid;
-            const mapa = new Map();
-            locales.forEach(p => { if (p.handle) mapa.set(p.handle, p); });
-
-            const q = query(collection(db, "personajes"), where("uidMaestro", "==", uid));
-            const snap = await getDocs(q);
-            snap.forEach(d => {
-                const f = normalizarFichaPersonaje({ id: d.id, ...d.data() });
-                if (f.handle) mapa.set(f.handle, { ...mapa.get(f.handle), ...f });
-            });
-
-            const combinados = Array.from(mapa.values());
-            guardarLocales(combinados);
-            window.dispatchEvent(new Event("kixuz:personajes-actualizados"));
-            return combinados;
-        } catch {
-            window.dispatchEvent(new Event("kixuz:personajes-actualizados"));
-            return locales;
-        }
+        window.dispatchEvent(new Event("kixuz:sesion-actualizada"));
     },
 
     async guardarSubpersonaje(personaje) {
+        if (!personaje) return { modo: "bloqueado" };
         const ficha = normalizarFichaPersonaje(personaje);
-        if (!ficha.handle) return null;
+        const miUidReal = auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "";
 
-        const locales = leerLocales();
-        const idx = locales.findIndex(p => p.handle === ficha.handle);
-        if (idx >= 0) locales[idx] = { ...locales[idx], ...ficha };
-        else locales.push(ficha);
-        guardarLocales(locales);
-
-        if (configurado && this.usuarioActual?.uid) {
-            const uid = this.usuarioActual.uid;
-            const docId = `${uid}_${ficha.handle.replace(/^@/, "")}`;
-            const payload = {
-                ...ficha,
-                id: docId,
-                uidMaestro: uid,
-                actualizadoEn: serverTimestamp()
-            };
-            await setDoc(doc(db, "personajes", docId), payload, { merge: true });
+        if (ficha.uidMaestro && miUidReal && normalizarId(ficha.uidMaestro) !== normalizarId(miUidReal) && !this.esAdmin) {
+            return { modo: "denegado" };
         }
+
+        const handleLimpio = (ficha.handle || "char").toLowerCase().replace(/[^a-z0-9_]/g, "");
+        const docId = ficha.id && String(ficha.id).includes("_")
+            ? ficha.id
+            : (miUidReal ? `${miUidReal}_${handleLimpio}` : "");
+
+        const duenioFinal = ficha.uidMaestro || miUidReal || "invitado";
+        const personajeConDuenio = { ...ficha, uidMaestro: duenioFinal };
+        guardarLocalListaYActivo(personajeConDuenio);
+
+        if (!configurado || !auth.currentUser) return { modo: "local" };
+
+        const idFinal = docId || `${auth.currentUser.uid}_${handleLimpio}`;
+        const payload = {
+            ...personajeConDuenio,
+            id: idFinal,
+            uidMaestro: duenioFinal,
+            actualizadoEn: serverTimestamp()
+        };
+
+        await setDoc(doc(db, "personajes", idFinal), payload, { merge: true });
+        guardarLocalListaYActivo(payload);
         window.dispatchEvent(new Event("kixuz:personajes-actualizados"));
-        return ficha;
+        return idFinal;
     },
 
-    async eliminarSubpersonaje(handleOrId) {
-        const h = normHandle(handleOrId);
-        const locales = leerLocales().filter(p => p.handle !== h && p.id !== handleOrId);
-        guardarLocales(locales);
-        if (configurado && this.usuarioActual?.uid) {
-            const uid = this.usuarioActual.uid;
-            const docId = String(handleOrId).includes("_") ? handleOrId : `${uid}_${h.replace(/^@/, "")}`;
-            try { await deleteDoc(doc(db, "personajes", docId)); } catch {}
+    async eliminarSubpersonaje(handle, docId = "") {
+        const miUidReal = auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "";
+        const handleLimpio = (handle || "char").toLowerCase().replace(/[^a-z0-9_]/g, "");
+        const idFinal = docId || (miUidReal ? `${miUidReal}_${handleLimpio}` : "");
+
+        try {
+            const existentes = JSON.parse(localStorage.getItem("kixuz_subpersonajes") || "[]");
+            const filtrados = existentes.filter(p => normalizarId(p.handle) !== normalizarId(handle));
+            localStorage.setItem("kixuz_subpersonajes", JSON.stringify(filtrados));
+
+            const activoRaw = localStorage.getItem("kixuz_personaje_activo");
+            if (activoRaw) {
+                const activo = JSON.parse(activoRaw);
+                if (normalizarId(activo.handle) === normalizarId(handle)) {
+                    if (filtrados.length > 0) {
+                        localStorage.setItem("kixuz_personaje_activo", JSON.stringify(filtrados[0]));
+                    } else {
+                        localStorage.removeItem("kixuz_personaje_activo");
+                    }
+                }
+            }
+        } catch {}
+
+        if (configurado && auth.currentUser && idFinal) {
+            try { await deleteDoc(doc(db, "personajes", idFinal)); } catch {}
         }
+
         window.dispatchEvent(new Event("kixuz:personajes-actualizados"));
+        return true;
+    },
+
+    async cargarSubpersonajes() {
+        if (!configurado || !auth.currentUser) {
+            return JSON.parse(localStorage.getItem("kixuz_subpersonajes") || "[]").map(normalizarFichaPersonaje);
+        }
+        const q = query(collection(db, "personajes"), where("uidMaestro", "==", auth.currentUser.uid));
+        const snap = await getDocs(q);
+        const lista = snap.docs.map(d => normalizarFichaPersonaje({ id: d.id, ...d.data() }));
+        localStorage.setItem("kixuz_subpersonajes", JSON.stringify(lista));
+
+        if (lista.length > 0) {
+            const activoRaw = localStorage.getItem("kixuz_personaje_activo");
+            let activo = null;
+            if (activoRaw) {
+                try {
+                    const parsed = JSON.parse(activoRaw);
+                    activo = lista.find(p => normalizarId(p.handle) === normalizarId(parsed.handle));
+                } catch {}
+            }
+            localStorage.setItem("kixuz_personaje_activo", JSON.stringify(activo || lista[0]));
+        } else {
+            localStorage.removeItem("kixuz_personaje_activo");
+        }
+
+        window.dispatchEvent(new Event("kixuz:personajes-actualizados"));
+        return lista;
     },
 
     async listarPersonajesPublicos() {
+        let locales = [];
+        try {
+            locales = JSON.parse(localStorage.getItem("kixuz_subpersonajes") || "[]").map(normalizarFichaPersonaje);
+        } catch {
+            locales = [];
+        }
+        if (!configurado) return locales;
+
         const mapa = new Map();
-        leerLocales().forEach(p => {
-            if (p.handle) mapa.set(p.handle, p);
+        locales.forEach(p => {
+            if (p && p.handle && normalizarId(p.handle) !== "@cypher_hacker") {
+                mapa.set(normalizarId(p.handle), p);
+            }
         });
 
-        if (configurado && db) {
-            try {
-                const snap = await getDocs(collection(db, "personajes"));
-                snap.forEach(d => {
-                    const f = normalizarFichaPersonaje({ id: d.id, ...d.data() });
-                    if (f.handle && f.handle !== "@cypher_hacker") {
-                        const prev = mapa.get(f.handle) || {};
-                        mapa.set(f.handle, {
-                            ...prev,
-                            ...f,
-                            avatar: f.avatar || prev.avatar || "",
-                            banner: f.banner || prev.banner || "",
-                            fondo: f.fondo || prev.fondo || "",
-                            bio: f.bio || prev.bio || ""
-                        });
-                    }
-                });
-            } catch (err) {
-                console.warn("No se pudo leer personajes públicos de Firestore:", err);
-            }
-        }
+        try {
+            const snap = await getDocs(collection(db, "personajes"));
+            snap.docs.forEach(d => {
+                const p = normalizarFichaPersonaje({ id: d.id, ...d.data() });
+                if (p && p.handle && normalizarId(p.handle) !== "@cypher_hacker") {
+                    const clave = normalizarId(p.handle);
+                    const prev = mapa.get(clave) || {};
+                    mapa.set(clave, {
+                        ...prev,
+                        ...p,
+                        avatar: p.avatar || prev.avatar || "",
+                        banner: p.banner || prev.banner || "",
+                        fondo: p.fondo || prev.fondo || ""
+                    });
+                }
+            });
+        } catch {}
+
+        try {
+            const snapCuentas = await getDocs(collection(db, "cuentas"));
+            snapCuentas.docs.forEach(d => {
+                const c = d.data();
+                const nombreC = String(c.nombreMaestro || "").trim();
+                if (!nombreC) return;
+                const handleC = normalizarHandle(nombreC);
+                const clave = normalizarId(handleC);
+                if (!mapa.has(clave)) {
+                    mapa.set(clave, {
+                        id: "cuenta_" + d.id,
+                        uidMaestro: d.id,
+                        nombre: nombreC.replace(/^@/, ""),
+                        handle: handleC,
+                        bio: "Cuenta Maestra registrada en KIXUZ.",
+                        universos: ["#KIXUZ"],
+                        esCuentaMaestra: true
+                    });
+                }
+            });
+        } catch {}
+
         return Array.from(mapa.values());
     },
 
-    async buscarPersonajePublico(handleOrName) {
-        const targetH = normHandle(handleOrName);
-        const targetN = norm(handleOrName);
-        if (!targetH && !targetN) return null;
-
-        const todos = await this.listarPersonajesPublicos();
-        return (
-            todos.find(p => normHandle(p.handle) === targetH) ||
-            todos.find(p => norm(p.nombre) === targetN) ||
-            null
-        );
+    async buscarPersonajePublico(handle) {
+        if (!handle) return null;
+        const limpio = normalizarId(handle);
+        const conArroba = normalizarHandle(limpio);
+        const lista = await this.listarPersonajesPublicos();
+        return lista.find(p => {
+            const h = normalizarId(p.handle);
+            return h === limpio || h === conArroba;
+        }) || null;
     },
 
-    puedeEliminar(autorUid, autorHandle) {
-        if (this.esAdmin) return true;
-        if (autorUid && this.usuarioActual?.uid && String(autorUid) === String(this.usuarioActual.uid)) {
+    async buscarDestinatario(identificador) {
+        if (!configurado || !identificador) return null;
+        const limpio = normalizarId(identificador);
+        const sinArroba = limpio.replace(/^@/, "");
+        const conArroba = normalizarHandle(sinArroba);
+
+        try {
+            const snapChars = await getDocs(collection(db, "personajes"));
+            for (const d of snapChars.docs) {
+                const c = d.data();
+                const h = normalizarId(c.handle);
+                const hSinArroba = h.replace(/^@/, "");
+                const n = normalizarId(c.nombre);
+                if (
+                    (h && (h === limpio || h === conArroba || hSinArroba === sinArroba)) ||
+                    (n && (n === limpio || n === sinArroba))
+                ) {
+                    return {
+                        uid: c.uidMaestro || "",
+                        nombre: c.nombre || identificador,
+                        handle: normalizarHandle(c.handle || conArroba),
+                        avatar: c.avatar || c.avatarData || ""
+                    };
+                }
+            }
+        } catch {}
+
+        try {
+            const snapCuentas = await getDocs(collection(db, "cuentas"));
+            for (const d of snapCuentas.docs) {
+                const u = d.data();
+                const em = normalizarId(u.email);
+                const nm = normalizarId(u.nombreMaestro);
+                const nmHandle = normalizarHandle(nm);
+                if (
+                    (em && em === limpio) ||
+                    (nm && (nm === limpio || nm === sinArroba)) ||
+                    (nmHandle && (nmHandle === limpio || nmHandle === conArroba))
+                ) {
+                    return {
+                        uid: d.id,
+                        nombre: u.nombreMaestro || identificador,
+                        handle: nmHandle || conArroba,
+                        avatar: ""
+                    };
+                }
+            }
+        } catch {}
+
+        return null;
+    },
+
+    async publicarPost({ contenido, universo = "", imagen = "", muroHandle = "", muroNombre = "" }) {
+        const personaje = window.KIXUZ_ACTIVE_CHAR || { nombre: "Personaje", handle: "@rol" };
+        const uid = auth?.currentUser?.uid || this.perfilCuenta?.uid || "invitado";
+        if (!configurado) return { modo: "local", autorUid: uid };
+
+        const docRef = await addDoc(collection(db, "publicaciones"), {
+            autorNombre: personaje.nombre,
+            autorHandle: personaje.handle,
+            autorAvatar: personaje.avatar || "",
+            autorUid: uid,
+            uidMaestro: uid,
+            muroHandle: muroHandle || personaje.handle,
+            muroNombre: muroNombre || "",
+            contenido,
+            universo,
+            imagen,
+            kixiz: 0,
+            respuestas: [],
+            creadoEn: serverTimestamp()
+        });
+        return docRef.id;
+    },
+
+    async agregarRespuestaPost(postId, respuestaObj) {
+        if (!configurado || !postId || postId.startsWith("local_")) return;
+        await updateDoc(doc(db, "publicaciones", postId), {
+            respuestas: arrayUnion(respuestaObj)
+        });
+    },
+
+    async actualizarRespuestasPost(postId, respuestasArray) {
+        if (!configurado || !postId || postId.startsWith("local_")) return;
+        await updateDoc(doc(db, "publicaciones", postId), {
+            respuestas: respuestasArray
+        });
+    },
+
+    async eliminarPost(postId) {
+        if (!configurado || !postId || postId.startsWith("local_")) return;
+        await deleteDoc(doc(db, "publicaciones", postId));
+    },
+
+    async darKix(postId, delta = 1) {
+        if (!configurado || !postId || postId.startsWith("local_")) return;
+        await updateDoc(doc(db, "publicaciones", postId), {
+            kixiz: increment(delta)
+        });
+    },
+
+    escucharPosts(callback) {
+        if (!configurado) return;
+        const q = query(collection(db, "publicaciones"), orderBy("creadoEn", "desc"));
+        return onSnapshot(q, snap => {
+            const posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            callback(posts);
+        });
+    },
+
+    esImplicadoEnChat(chat) {
+        if (!chat) return false;
+        const pjIds = this.obtenerIdentificadoresPersonajeActivo
+            ? this.obtenerIdentificadoresPersonajeActivo()
+            : new Set();
+        const miUid = normalizarId(auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "");
+        const parts = Array.isArray(chat.participantes) ? chat.participantes.map(normalizarId).filter(Boolean) : [];
+        const miembros = Array.isArray(chat.miembros) ? chat.miembros.map(normalizarId).filter(Boolean) : [];
+        const todosParticipantes = [...parts, ...miembros];
+
+        if (chat.tipo === "grupo_general" || parts.includes("todos") || miembros.includes("todos")) {
             return true;
         }
-        const activo = window.KIXUZ_ACTIVE_CHAR;
-        if (activo && autorHandle && normHandle(activo.handle) === normHandle(autorHandle)) {
-            return true;
+        if (chat.tipo === "privado" || chat.tipo === "grupo" || chat.tipo === "grupo_especifico") {
+            if (pjIds.size > 0 && todosParticipantes.some(p => pjIds.has(p) || pjIds.has(p.replace(/^@/, "")))) {
+                return true;
+            }
+            if (!todosParticipantes.some(p => p.startsWith("@")) && miUid && (normalizarId(chat.creadorUid) === miUid || todosParticipantes.includes(miUid))) {
+                return true;
+            }
+            return false;
         }
         return false;
+    },
+
+    async crearConversacionChat({ nombre, usuario, tipo = "privado", destinatarioUid = "", participantesExtra = [] }) {
+        const miUid = auth?.currentUser?.uid || this.perfilCuenta?.uid || "invitado";
+        const miHandle = normalizarHandle(window.KIXUZ_ACTIVE_CHAR?.handle || "");
+        const esGrupalGeneral = tipo === "grupo_general";
+        const esGrupalEspecifico = tipo === "grupo" || tipo === "grupo_especifico";
+
+        const baseParts = [
+            miUid,
+            miHandle,
+            destinatarioUid,
+            normalizarHandle(usuario),
+            ...participantesExtra.map(normalizarId)
+        ].filter(Boolean).filter(p => p !== "todos");
+
+        const participantes = esGrupalGeneral
+            ? Array.from(new Set([...baseParts, "todos"]))
+            : Array.from(new Set(baseParts));
+
+        const docData = {
+            nombre,
+            usuario,
+            tipo: esGrupalGeneral ? "grupo_general" : (esGrupalEspecifico ? "grupo" : "privado"),
+            creadorUid: miUid,
+            participantes,
+            miembros: esGrupalGeneral ? ["todos"] : participantes,
+            mensajes: [],
+            actualizadoEn: serverTimestamp()
+        };
+
+        if (!configurado || !auth?.currentUser) {
+            return { id: "chat_" + Date.now(), ...docData };
+        }
+        const ref = await addDoc(collection(db, "chats"), docData);
+        return { id: ref.id, ...docData };
+    },
+
+    async agregarParticipanteChat(chatId, nuevoParticipante) {
+        if (!configurado || !chatId || chatId.startsWith("chat_")) return;
+        const limpio = normalizarId(nuevoParticipante);
+        if (!limpio) return;
+        await updateDoc(doc(db, "chats", chatId), {
+            miembros: arrayUnion(limpio),
+            participantes: arrayUnion(limpio)
+        });
+    },
+
+    async guardarMensajesChat(chatId, mensajes) {
+        if (!configurado || !chatId || chatId.startsWith("chat_")) return;
+        await updateDoc(doc(db, "chats", chatId), {
+            mensajes,
+            actualizadoEn: serverTimestamp()
+        });
+    },
+
+    async eliminarConversacionChat(chatId) {
+        if (!configurado || !chatId || chatId.startsWith("chat_")) return;
+        await deleteDoc(doc(db, "chats", chatId));
+    },
+
+    escucharChats(callback) {
+        if (!configurado) return;
+        return onSnapshot(collection(db, "chats"), snap => {
+            const lista = snap.docs
+                .map(d => ({ id: d.id, ...d.data() }))
+                .filter(c => this.esImplicadoEnChat(c));
+            callback(lista);
+        });
+    },
+
+    async enviarSolicitudVinculo({ tipo, destinoNombre, destinoHandle, destinoUid, relacion, relacionInversa = "", generacion = "actual", generacionInversa = "actual", rango = "miembro", clanNombre = "", clanes = [] }) {
+        const miUid = auth?.currentUser?.uid || this.perfilCuenta?.uid || "invitado";
+        const miChar = window.KIXUZ_ACTIVE_CHAR && !window.KIXUZ_ACTIVE_CHAR.esPlaceholder
+            ? window.KIXUZ_ACTIVE_CHAR
+            : { nombre: this.perfilCuenta?.nombreMaestro || "Personaje", handle: "@rol" };
+
+        const paraHandleNorm = normalizarHandle(destinoHandle || destinoNombre);
+
+        const solicitud = {
+            tipo,
+            estado: "pendiente",
+            deUid: miUid,
+            deNombre: miChar.nombre,
+            deHandle: normalizarHandle(miChar.handle || miChar.nombre),
+            paraUid: destinoUid || "",
+            paraNombre: destinoNombre,
+            paraHandle: paraHandleNorm,
+            relacion,
+            relacionInversa,
+            generacion,
+            generacionInversa,
+            rango,
+            clanNombre,
+            clanes,
+            creadoEn: serverTimestamp()
+        };
+
+        if (!configurado || !auth?.currentUser) return { modo: "local", solicitud };
+        const ref = await addDoc(collection(db, "solicitudes_vinculo"), solicitud);
+        return { id: ref.id, ...solicitud };
+    },
+
+    escucharSolicitudesVinculo(callback) {
+        if (!configurado) return;
+        return onSnapshot(collection(db, "solicitudes_vinculo"), snap => {
+            const pjIds = this.obtenerIdentificadoresPersonajeActivo();
+            const miUid = normalizarId(auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "");
+
+            const pendientes = snap.docs
+                .map(d => ({ id: d.id, ...d.data() }))
+                .filter(s => {
+                    if (s.estado !== "pendiente") return false;
+                    const paraHandle = normalizarHandle(s.paraHandle || "");
+                    const paraUid = normalizarId(s.paraUid || "");
+
+                    if (paraHandle && pjIds.size > 0) {
+                        return pjIds.has(paraHandle) || pjIds.has(paraHandle.replace(/^@/, ""));
+                    }
+                    if (paraUid && miUid) {
+                        return paraUid === miUid;
+                    }
+                    return false;
+                });
+            callback(pendientes);
+        });
+    },
+
+    async aceptarSolicitudVinculo(solicitud) {
+        if (!configurado || !solicitud?.id) return;
+        await updateDoc(doc(db, "solicitudes_vinculo", solicitud.id), {
+            estado: "aceptada",
+            aceptadaEn: serverTimestamp()
+        });
+        await addDoc(collection(db, "vinculos_aceptados"), {
+            ...solicitud,
+            estado: "aceptada",
+            aceptadaEn: serverTimestamp()
+        });
+    },
+
+    async rechazarSolicitudVinculo(solicitudId) {
+        if (!configurado || !solicitudId) return;
+        await deleteDoc(doc(db, "solicitudes_vinculo", solicitudId));
+    },
+
+    escucharVinculosAceptados(callback) {
+        if (!configurado) return;
+        return onSnapshot(collection(db, "vinculos_aceptados"), snap => {
+            const lista = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            callback(lista);
+        });
     }
 };
 
-if (configurado && auth) {
+if (configurado) {
     onAuthStateChanged(auth, async user => {
-        window.KIXUZ_DB.usuarioActual = user || null;
+        window.KIXUZ_DB.usuarioActual = user;
         if (user) {
-            await window.KIXUZ_DB.cargarPerfilCuenta(user.uid);
+            await window.KIXUZ_DB.cargarPerfilCuenta(user);
             await window.KIXUZ_DB.cargarSubpersonajes();
         } else {
             window.KIXUZ_DB.perfilCuenta = null;
             window.KIXUZ_DB.esAdmin = false;
+            window.dispatchEvent(new Event("kixuz:sesion-actualizada"));
+            window.dispatchEvent(new Event("kixuz:personajes-actualizados"));
         }
-        window.dispatchEvent(new Event("kixuz:sesion-actualizada"));
     });
 }
