@@ -1,1296 +1,1236 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Perfil de Personaje - KIXUZ</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700;800&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-principal: #150A24;
-            --bg-secundario: #6C3CE0;
-            --acento: #2DD4C4;
-            --texto: #EDE7E0;
-            --bg-tarjeta: rgba(21, 10, 36, 0.88);
-            --borde: rgba(108, 60, 224, 0.4);
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KIXUZ — Perfil de Personaje</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-principal: #150A24;
+    --bg-secundario: #22113D;
+    --bg-tarjeta: rgba(34, 17, 61, 0.86);
+    --texto: #EDE7E0;
+    --texto-suave: rgba(237, 231, 224, 0.72);
+    --acento: #2DD4C4;
+    --morado: #6C3CE0;
+    --borde: rgba(108, 60, 224, 0.35);
+    --peligro: #F43F5E;
+  }
+  html[data-theme="light"] {
+    --bg-principal: #F4F1FA;
+    --bg-secundario: #EAE3F8;
+    --bg-tarjeta: rgba(255, 255, 255, 0.92);
+    --texto: #150A24;
+    --texto-suave: rgba(21, 10, 36, 0.72);
+    --acento: #0D9488;
+    --morado: #6C3CE0;
+    --borde: rgba(108, 60, 224, 0.22);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background-color: var(--bg-principal);
+    color: var(--texto);
+    min-height: 100vh;
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    transition: background-color 0.25s, color 0.25s;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: var(--bg-principal);
+    opacity: 0.88;
+    z-index: -1;
+    pointer-events: none;
+  }
+  body.has-custom-bg::before {
+    background: rgba(15, 7, 28, 0.66);
+    opacity: 1;
+  }
+  html[data-theme="light"] body.has-custom-bg::before {
+    background: rgba(244, 241, 250, 0.74);
+    opacity: 1;
+  }
+  h1, h2, h3, .brand-title { font-family: 'Space Grotesk', sans-serif; }
 
-        * { box-sizing: border-box; }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 22px;
+    background: var(--bg-secundario);
+    border-bottom: 1px solid var(--borde);
+    gap: 12px;
+  }
+  .brand, .logo { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--texto); }
+  .nav-links { display: flex; align-items: center; gap: 8px; }
+  .user-menu { display: flex; align-items: center; gap: 8px; }
 
-        body {
-            background: linear-gradient(rgba(21, 10, 36, 0.75), rgba(21, 10, 36, 0.93)), url('img/banner-kixuz.webp') no-repeat center center fixed;
-            background-size: cover;
-            color: var(--texto);
-            font-family: 'Inter', sans-serif;
-            margin: 0;
-            padding: 0;
-            font-size: 16px;
-            line-height: 1.6;
-            overflow-x: hidden;
-        }
+  .container {
+    max-width: 1180px;
+    margin: 24px auto;
+    padding: 0 18px 60px;
+    display: grid;
+    grid-template-columns: 350px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
 
-        h1, h2, h3, h4 {
-            font-family: 'Space Grotesk', sans-serif;
-            margin: 0;
-        }
+  .sidebar-sticky {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
 
-        header {
-            background-color: rgba(0, 0, 0, 0.68);
-            padding: 10px 22px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 2px solid var(--acento);
-            backdrop-filter: blur(10px);
-            position: sticky;
-            top: 0;
-            z-index: 900;
-            gap: 10px;
-        }
+  .card {
+    background: var(--bg-tarjeta);
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+  }
 
-        .logo {
-            display: inline-flex;
-            align-items: center;
-            text-decoration: none;
-            flex-shrink: 0;
-        }
+  .mini-banner {
+    height: 130px;
+    background: linear-gradient(135deg, #6C3CE0, #2DD4C4);
+    background-size: cover;
+    background-position: center;
+    position: relative;
+  }
 
-        .nav-links {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
+  .identity-body {
+    padding: 0 18px 18px;
+    margin-top: -54px;
+    position: relative;
+  }
 
-        .user-menu {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-shrink: 0;
-        }
+  .avatar-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
 
-        .dropdown {
-            background-color: var(--bg-secundario);
-            color: var(--texto);
-            padding: 7px 12px;
-            border-radius: 8px;
-            border: 1px solid var(--acento);
-            cursor: pointer;
-            font-weight: 700;
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 12.5px;
-        }
+  .avatar-circle {
+    width: 102px;
+    height: 102px;
+    border-radius: 50%;
+    border: 4px solid var(--bg-secundario);
+    background: var(--bg-secundario) url('img/avatar-kixuz.webp') center/cover no-repeat;
+    flex-shrink: 0;
+  }
 
-        /* Sin position: sticky ni overflow independiente para que ambos lados scroleen juntos */
-        .profile-layout {
-            max-width: 1180px;
-            margin: 28px auto 70px;
-            padding: 0 20px;
-            display: grid;
-            grid-template-columns: 360px minmax(0, 1fr);
-            gap: 24px;
-            align-items: start;
-        }
+  .friend-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--acento);
+    background: rgba(45, 212, 196, 0.14);
+    color: var(--acento);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.15s;
+  }
+  .friend-action-btn:hover { background: rgba(45, 212, 196, 0.25); transform: translateY(-1px); }
+  .friend-action-btn.is-friend {
+    border-color: rgba(108, 60, 224, 0.5);
+    background: rgba(108, 60, 224, 0.18);
+    color: var(--texto);
+  }
 
-        .profile-sidebar {
-            background-color: var(--bg-tarjeta);
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-            border: 1px solid var(--borde);
-        }
+  .char-name-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .char-name-line h1 { font-size: 22px; line-height: 1.2; }
+  .char-handle { color: var(--acento); font-weight: 600; font-size: 14px; }
 
-        .mini-banner {
-            width: 100%;
-            height: 156px;
-            background-color: var(--bg-secundario);
-            background-image: url('img/banner-kixuz.webp');
-            background-size: cover;
-            background-position: center;
-        }
+  .relation-badge {
+    margin-top: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(108, 60, 224, 0.22);
+    border: 1px solid rgba(108, 60, 224, 0.45);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .relation-badge a { color: var(--acento); text-decoration: none; font-weight: 700; }
+  .relation-badge a:hover { text-decoration: underline; }
 
-        .sidebar-head {
-            padding: 0 22px 20px;
-            margin-top: -54px;
-        }
+  .belonging-tags {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .belonging-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--borde);
+    color: var(--texto);
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .belonging-chip:hover { border-color: var(--acento); color: var(--acento); }
 
-        .avatar-circle {
-            width: 106px;
-            height: 106px;
-            background-color: #261442;
-            border-radius: 50%;
-            border: 5px solid var(--bg-principal);
-            background-image: url('img/avatar-kixuz.webp');
-            background-size: cover;
-            background-position: center;
-            margin-bottom: 10px;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-        }
+  .edit-actions-row {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .btn-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--borde);
+    background: rgba(108, 60, 224, 0.2);
+    color: var(--texto);
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .btn-action:hover { border-color: var(--acento); background: rgba(45, 212, 196, 0.16); }
+  .btn-primary {
+    background: var(--acento);
+    color: #150A24;
+    border-color: var(--acento);
+  }
+  .btn-primary:hover { opacity: 0.92; background: var(--acento); }
 
-        .sidebar-head h1 {
-            font-size: 25px;
-            color: var(--acento);
-        }
+  .readonly-pill {
+    margin-top: 12px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--texto-suave);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px dashed var(--borde);
+  }
 
-        .profile-username {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 15px;
-            color: #b794ff;
-            font-weight: 700;
-            margin: 2px 0 8px;
-        }
+  .accordions { display: flex; flex-direction: column; gap: 10px; }
+  details.acc-card {
+    background: var(--bg-tarjeta);
+    border: 1px solid var(--borde);
+    border-radius: 14px;
+    padding: 12px 15px;
+  }
+  details.acc-card summary {
+    list-style: none;
+    cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  details.acc-card summary::-webkit-details-marker { display: none; }
+  .acc-content {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--borde);
+    font-size: 13.5px;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
 
-        .visitor-notice {
-            display: none;
-            font-size: 11.5px;
-            font-weight: 600;
-            color: var(--acento);
-            background: rgba(45, 212, 196, 0.12);
-            border: 1px solid rgba(45, 212, 196, 0.35);
-            border-radius: 8px;
-            padding: 5px 10px;
-            margin-top: 8px;
-        }
+  .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .info-box {
+    background: rgba(0, 0, 0, 0.18);
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(108, 60, 224, 0.2);
+  }
+  .info-box small { display: block; font-size: 11px; color: var(--texto-suave); margin-bottom: 2px; }
+  .info-box strong { font-size: 13px; }
 
-        .tags-container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 8px;
-        }
+  .stat-item { display: flex; flex-direction: column; gap: 4px; }
+  .stat-top { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; }
+  .stat-track { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .stat-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--morado), var(--acento)); }
+  .stat-fill.weak { background: linear-gradient(90deg, #E11D48, #F59E0B); }
 
-        .info-tag {
-            display: inline-flex;
-            align-items: center;
-            background-color: var(--bg-secundario);
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--texto);
-            text-decoration: none;
-        }
+  .friend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .friend-row a { color: var(--texto); text-decoration: none; font-weight: 600; font-size: 13px; }
+  .friend-row a:hover { color: var(--acento); }
 
-        .tag-universo {
-            background-color: rgba(108, 60, 224, 0.85);
-            border: 1px solid var(--bg-secundario);
-        }
+  .wall-column { display: flex; flex-direction: column; gap: 16px; }
+  .composer-box { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .composer-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--texto-suave); }
+  textarea.kixuz-input, input.kixuz-input, select.kixuz-input {
+    width: 100%;
+    border-radius: 11px;
+    border: 1px solid var(--borde);
+    background: rgba(0, 0, 0, 0.22);
+    color: var(--texto);
+    font-family: 'Inter', sans-serif;
+    font-size: 13.5px;
+    padding: 10px 12px;
+    outline: none;
+  }
+  html[data-theme="light"] textarea.kixuz-input,
+  html[data-theme="light"] input.kixuz-input,
+  html[data-theme="light"] select.kixuz-input {
+    background: rgba(255, 255, 255, 0.85);
+  }
+  textarea.kixuz-input:focus, input.kixuz-input:focus { border-color: var(--acento); }
 
-        .tag-familia {
-            background-color: rgba(45, 212, 196, 0.18);
-            border: 1px solid var(--acento);
-            color: var(--acento);
-        }
+  .composer-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .feed-filters { display: flex; gap: 8px; }
+  .filter-chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--borde);
+    background: transparent;
+    color: var(--texto);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .filter-chip.active { background: var(--morado); border-color: var(--morado); color: #fff; }
 
-        .tag-relacion {
-            background-color: rgba(224, 60, 108, 0.18);
-            border: 1px solid #e03c6c;
-            color: #ff9bb4;
-        }
+  .post-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .post-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .post-author-wrap { display: flex; align-items: center; gap: 10px; }
+  .post-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: var(--bg-secundario); }
+  .post-author-link { color: var(--texto); text-decoration: none; font-weight: 700; font-size: 14px; }
+  .post-author-link:hover { color: var(--acento); }
+  .post-handle { color: var(--acento); font-size: 12.5px; }
+  .post-text { font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+  .post-img { max-width: 100%; max-height: 380px; border-radius: 12px; object-fit: cover; margin-top: 4px; }
+  .post-actions { display: flex; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid rgba(108, 60, 224, 0.2); }
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 5px 9px;
+    color: var(--texto-suave);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .icon-btn:hover, .icon-btn.liked { color: var(--acento); background: rgba(45, 212, 196, 0.12); }
 
-        .info-tag a {
-            color: inherit;
-            text-decoration: none;
-            font-weight: 700;
-        }
+  .comments-box { display: flex; flex-direction: column; gap: 7px; padding-top: 6px; }
+  .comment-item {
+    background: rgba(0, 0, 0, 0.18);
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .comment-form { display: flex; gap: 8px; margin-top: 4px; }
 
-        .info-tag a:hover {
-            text-decoration: underline;
-        }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 4, 20, 0.78);
+    backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: 100%;
+    max-width: 540px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: var(--bg-secundario);
+    border: 1px solid var(--borde);
+    border-radius: 18px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; }
+  .modal-head h2 { font-size: 18px; }
+  .close-x { background: transparent; border: none; color: var(--texto); font-size: 20px; cursor: pointer; }
+  .stat-edit-row { display: grid; grid-template-columns: 1fr 78px 34px; gap: 6px; align-items: center; }
 
-        .owner-actions {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            margin-top: 14px;
-        }
-
-        .btn-sec {
-            background: rgba(108, 60, 224, 0.25);
-            color: var(--texto);
-            border: 1px solid var(--borde);
-            border-radius: 8px;
-            padding: 7px 12px;
-            font-family: 'Space Grotesk', sans-serif;
-            font-weight: 700;
-            font-size: 12px;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .btn-sec:hover {
-            border-color: var(--acento);
-            color: var(--acento);
-        }
-
-        .sidebar-body {
-            padding: 0 18px 22px;
-        }
-
-        details {
-            background-color: rgba(255, 255, 255, 0.03);
-            border-radius: 10px;
-            margin-bottom: 10px;
-            border-left: 3px solid var(--bg-secundario);
-        }
-
-        details[open] {
-            border-left-color: var(--acento);
-            background-color: rgba(255, 255, 255, 0.05);
-        }
-
-        summary {
-            padding: 12px 14px;
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 14.5px;
-            font-weight: 700;
-            cursor: pointer;
-            list-style: none;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        summary::-webkit-details-marker { display: none; }
-        summary::after { content: '▾'; font-size: 15px; color: var(--acento); }
-
-        .details-content {
-            padding: 10px 14px 14px;
-            font-size: 13.5px;
-            line-height: 1.65;
-        }
-
-        .details-content p { margin: 0 0 8px; }
-        .details-content strong { color: var(--acento); }
-
-        .stats-subtitle {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin: 6px 0 8px;
-            color: var(--acento);
-        }
-        .stats-subtitle.weak-title {
-            color: #ff8aa8;
-            margin-top: 12px;
-        }
-
-        .stat-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 8px;
-            font-size: 12.5px;
-        }
-
-        .stat-name {
-            width: 98px;
-            font-weight: 600;
-            flex-shrink: 0;
-            word-break: break-word;
-        }
-
-        .stat-bar-container {
-            flex-grow: 1;
-            background-color: rgba(0, 0, 0, 0.45);
-            height: 8px;
-            border-radius: 6px;
-            overflow: hidden;
-        }
-
-        .stat-bar-fill {
-            height: 100%;
-            background-color: var(--acento);
-            border-radius: 6px;
-        }
-
-        .stat-bar-fill.weak {
-            background-color: #e03c6c;
-        }
-
-        .stat-val {
-            font-size: 11.5px;
-            font-weight: 700;
-            flex-shrink: 0;
-            opacity: 0.9;
-        }
-
-        .btn-familia {
-            display: inline-block;
-            background-color: var(--bg-secundario);
-            color: var(--texto);
-            text-decoration: none;
-            padding: 6px 11px;
-            border-radius: 8px;
-            font-family: 'Space Grotesk', sans-serif;
-            font-weight: 700;
-            font-size: 12px;
-            border: 1px solid var(--acento);
-            margin-top: 6px;
-        }
-
-        .btn-familia:hover {
-            background-color: var(--acento);
-            color: #150A24;
-        }
-
-        .profile-wall-col { min-width: 0; }
-
-        .card {
-            background-color: var(--bg-tarjeta);
-            border-radius: 14px;
-            padding: 18px;
-            margin-bottom: 18px;
-            border: 1px solid var(--borde);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-        }
-
-        .create-post textarea {
-            width: 100%;
-            background: rgba(0, 0, 0, 0.32);
-            border: 1px solid var(--bg-secundario);
-            border-radius: 8px;
-            padding: 12px 14px;
-            color: var(--texto);
-            font-family: 'Inter', sans-serif;
-            resize: vertical;
-            min-height: 76px;
-            outline: none;
-            font-size: 14px;
-        }
-
-        .create-post textarea:focus { border-color: var(--acento); }
-
-        .create-post-actions {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            border-top: 1px solid rgba(108, 60, 224, 0.25);
-            padding-top: 12px;
-            margin-top: 12px;
-        }
-
-        .universe-select {
-            background: rgba(21, 10, 36, 0.92);
-            border: 1px solid var(--acento);
-            color: var(--acento);
-            padding: 7px 11px;
-            border-radius: 6px;
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            outline: none;
-        }
-
-        .submit-btn {
-            background: var(--acento);
-            color: #150A24;
-            border: none;
-            font-weight: 700;
-            padding: 9px 20px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-family: 'Space Grotesk', sans-serif;
-        }
-
-        .post-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 8px;
-            flex-wrap: wrap;
-        }
-
-        .post-author {
-            color: var(--acento);
-            font-weight: 700;
-            text-decoration: none;
-        }
-
-        .post-body {
-            white-space: pre-wrap;
-            line-height: 1.5;
-            margin: 6px 0 10px;
-        }
-
-        .btn-del-post {
-            background: rgba(224, 60, 108, 0.2);
-            color: #ff9bb4;
-            border: 1px solid rgba(224, 60, 108, 0.5);
-            border-radius: 7px;
-            padding: 3px 8px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .kixuz-modal-backdrop {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.72);
-            z-index: 2000;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-        }
-
-        .kixuz-modal-backdrop.open { display: flex; }
-
-        .kixuz-modal-box {
-            width: 100%;
-            max-width: 500px;
-            max-height: 90vh;
-            overflow-y: auto;
-            background: #1b0d30;
-            color: #EDE7E0;
-            border: 1px solid var(--acento);
-            border-radius: 14px;
-            padding: 20px;
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
-        }
-
-        .kixuz-modal-field {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            margin-bottom: 10px;
-            font-size: 13px;
-        }
-
-        .kixuz-modal-field input,
-        .kixuz-modal-field textarea,
-        .kixuz-modal-field select {
-            padding: 8px 10px;
-            border-radius: 8px;
-            border: 1px solid var(--borde);
-            background: rgba(0, 0, 0, 0.3);
-            color: inherit;
-            font-family: inherit;
-        }
-
-        .attr-edit-row {
-            display: flex;
-            gap: 6px;
-            align-items: center;
-            margin-bottom: 6px;
-        }
-        .attr-edit-row input[type="text"] {
-            flex: 1;
-            padding: 6px 8px;
-            border-radius: 7px;
-            border: 1px solid var(--borde);
-            background: rgba(0,0,0,0.3);
-            color: inherit;
-            font-size: 12.5px;
-        }
-        .attr-edit-row input[type="number"] {
-            width: 72px;
-            padding: 6px 8px;
-            border-radius: 7px;
-            border: 1px solid var(--borde);
-            background: rgba(0,0,0,0.3);
-            color: inherit;
-            font-size: 12.5px;
-        }
-
-        @media (max-width: 900px) {
-            .profile-layout { grid-template-columns: 1fr; }
-        }
-    </style>
+  @media (max-width: 900px) {
+    .container { grid-template-columns: 1fr; }
+    .sidebar-sticky { position: static; }
+  }
+</style>
 </head>
 <body>
-    <header>
-        <a href="index.html" class="logo">
-            <img src="img/logo-kixuz.png" alt="Logo KIXUZ" style="height: 34px;">
-        </a>
-        <nav class="nav-links">
-            <a href="index.html">Inicio</a>
-            <a href="perfil.html" class="active">Mi Perfil</a>
-            <a href="universo.html">Universos</a>
-            <a href="familia.html">Familia</a>
-        </nav>
-        <div class="user-menu">
-            <select id="activeCharSelect" class="dropdown" aria-label="Personaje activo"></select>
-            <a href="registro.html" title="Entrar / Registro">Entrar</a>
+
+<header>
+  <a href="index.html" class="brand">
+    <img src="img/logo-kixuz.png" alt="Logo KIXUZ" style="height:34px;">
+  </a>
+  <nav class="nav-links"></nav>
+  <div class="user-menu">
+    <select id="activeCharSelect" aria-label="Seleccionar personaje"></select>
+    <a href="registro.html" title="Entrar">Entrar</a>
+  </div>
+</header>
+
+<main class="container">
+  <aside class="sidebar-sticky">
+    <section class="card">
+      <div class="mini-banner" id="profileBanner"></div>
+      <div class="identity-body">
+        <div class="avatar-row">
+          <div class="avatar-circle" id="profileAvatar"></div>
+          <div id="friendRelationSlot"></div>
         </div>
-    </header>
 
-    <div class="profile-layout" id="profileMain">
-        <aside class="profile-sidebar">
-            <div class="mini-banner" id="profileBanner"></div>
-            <div class="sidebar-head">
-                <div class="avatar-circle" id="profileAvatar"></div>
-                <h1 id="profileTitle">Cargando perfil...</h1>
-                <div class="profile-username" id="profileHandle">@rol</div>
+        <div class="char-name-line">
+          <h1 id="profileName">Personaje</h1>
+          <span class="char-handle" id="profileHandle">@usuario</span>
+        </div>
 
-                <div class="tags-container" id="profileTags">
-                    <a href="universo.html" class="info-tag tag-universo" id="tagUniverso" style="display:none;"></a>
-                    <a href="familia.html" class="info-tag tag-familia" id="tagFamilia">Familia</a>
-                    <div class="info-tag tag-relacion" id="tagRelacion">Sin pareja</div>
-                </div>
+        <div id="partnerStatusSlot"></div>
+        <div class="belonging-tags" id="belongingTags"></div>
+        <div id="ownerControlsSlot"></div>
+      </div>
+    </section>
 
-                <div class="visitor-notice" id="visitorNotice">
-                    Viendo perfil y fotos de otro personaje (solo lectura)
-                </div>
+    <section class="accordions">
+      <details class="acc-card" open>
+        <summary>
+          <span>Biografía</span>
+          <span>▾</span>
+        </summary>
+        <div class="acc-content" id="bioContent">Sin biografía registrada.</div>
+      </details>
 
-                <div class="owner-actions" id="ownerActions" style="display:none;">
-                    <button type="button" class="btn-sec" id="btnEditFicha">Editar info</button>
-                    <button type="button" class="btn-sec" id="btnEditFotos">Fotos</button>
-                </div>
+      <details class="acc-card" open>
+        <summary>
+          <span>Datos Básicos y Especie</span>
+          <span>▾</span>
+        </summary>
+        <div class="acc-content">
+          <div class="info-grid" id="basicInfoGrid"></div>
+        </div>
+      </details>
+
+      <details class="acc-card">
+        <summary>
+          <span>Habilidades (1–100)</span>
+          <span>▾</span>
+        </summary>
+        <div class="acc-content" id="skillsList">Sin habilidades registradas.</div>
+      </details>
+
+      <details class="acc-card">
+        <summary>
+          <span>Debilidades (1–100)</span>
+          <span>▾</span>
+        </summary>
+        <div class="acc-content" id="weaknessesList">Sin debilidades registradas.</div>
+      </details>
+
+      <details class="acc-card">
+        <summary>
+          <span>Amigos</span>
+          <span id="friendsCountBadge">0</span>
+        </summary>
+        <div class="acc-content" id="friendsListBox">No hay amigos agregados todavía.</div>
+      </details>
+    </section>
+  </aside>
+
+  <section class="wall-column">
+    <div class="card composer-box">
+      <div class="composer-header">
+        <span id="postingAsLabel">Publicando en este muro</span>
+        <span id="wallOwnerLabel"></span>
+      </div>
+      <textarea id="wallPostInput" class="kixuz-input" rows="3" placeholder="Escribí una publicación o turno en este muro..."></textarea>
+      <div class="composer-footer">
+        <input id="wallUniverseInput" class="kixuz-input" style="max-width:210px;" placeholder="#universo (opcional)">
+        <button type="button" id="btnPublishWallPost" class="btn-action btn-primary">Publicar</button>
+      </div>
+    </div>
+
+    <div class="feed-filters">
+      <button type="button" class="filter-chip active" data-sort="recent">Recientes</button>
+      <button type="button" class="filter-chip" data-sort="kixiz">Más Kixiz</button>
+    </div>
+
+    <div id="profileFeed" style="display:flex; flex-direction:column; gap:14px;"></div>
+  </section>
+</main>
+
+<!-- Modal: Editar Ficha Completa -->
+<div class="modal-backdrop" id="editInfoModal" aria-hidden="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>Editar información del personaje</h2>
+      <button type="button" class="close-x" id="closeEditInfoModal">✕</button>
+    </div>
+    <label style="font-size:12px;">Nombre</label>
+    <input type="text" id="editNombre" class="kixuz-input">
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div>
+        <label style="font-size:12px;">Especie</label>
+        <input type="text" id="editEspecie" class="kixuz-input">
+      </div>
+      <div>
+        <label style="font-size:12px;">Género</label>
+        <input type="text" id="editGenero" class="kixuz-input">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div>
+        <label style="font-size:12px;">Edad</label>
+        <input type="text" id="editEdad" class="kixuz-input">
+      </div>
+      <div>
+        <label style="font-size:12px;">Ocupación</label>
+        <input type="text" id="editOcupacion" class="kixuz-input">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div>
+        <label style="font-size:12px;">Estado sentimental</label>
+        <select id="editEstadoSentimental" class="kixuz-input">
+          <option value="">Sin especificar</option>
+          <option value="Soltero/a">Soltero/a</option>
+          <option value="En pareja con">En pareja con</option>
+          <option value="Casado/a con">Casado/a con</option>
+          <option value="Comprometido/a con">Comprometido/a con</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:12px;">@usuario de pareja</label>
+        <input type="text" id="editParejaHandle" class="kixuz-input" placeholder="@usuario">
+      </div>
+    </div>
+
+    <label style="font-size:12px;">Biografía</label>
+    <textarea id="editBio" class="kixuz-input" rows="3"></textarea>
+
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="font-size:13px;">Habilidades (1–100)</strong>
+      <button type="button" class="btn-action" id="btnAddSkillRow">+ Agregar</button>
+    </div>
+    <div id="editSkillsRows" style="display:flex; flex-direction:column; gap:6px;"></div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="font-size:13px;">Debilidades (1–100)</strong>
+      <button type="button" class="btn-action" id="btnAddWeakRow">+ Agregar</button>
+    </div>
+    <div id="editWeakRows" style="display:flex; flex-direction:column; gap:6px;"></div>
+
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+      <button type="button" class="btn-action" id="cancelEditInfoModal">Cancelar</button>
+      <button type="button" class="btn-action btn-primary" id="saveEditInfoModal">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Editar Imágenes (Avatar, Banner, Fondo) -->
+<div class="modal-backdrop" id="editImagesModal" aria-hidden="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>Imágenes del personaje</h2>
+      <button type="button" class="close-x" id="closeEditImagesModal">✕</button>
+    </div>
+
+    <div>
+      <label style="font-size:12.5px; font-weight:600; display:block; margin-bottom:4px;">Foto de perfil (Avatar)</label>
+      <input type="file" id="fileAvatarInput" accept="image/*" class="kixuz-input">
+      <button type="button" class="icon-btn" id="clearAvatarBtn" style="margin-top:4px;">Quitar avatar</button>
+    </div>
+
+    <div>
+      <label style="font-size:12.5px; font-weight:600; display:block; margin-bottom:4px;">Banner del perfil</label>
+      <input type="file" id="fileBannerInput" accept="image/*" class="kixuz-input">
+      <button type="button" class="icon-btn" id="clearBannerBtn" style="margin-top:4px;">Quitar banner</button>
+    </div>
+
+    <div>
+      <label style="font-size:12.5px; font-weight:600; display:block; margin-bottom:4px;">Fondo de pantalla</label>
+      <input type="file" id="fileBgInput" accept="image/*" class="kixuz-input">
+      <button type="button" class="icon-btn" id="clearBgBtn" style="margin-top:4px;">Quitar fondo</button>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+      <button type="button" class="btn-action" id="cancelEditImagesModal">Cerrar</button>
+      <button type="button" class="btn-action btn-primary" id="saveEditImagesModal">Guardar imágenes</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="firebase-config.js"></script>
+<script src="theme.js"></script>
+<script src="navbar-ui.js"></script>
+<script src="buscador-global.js"></script>
+<script src="characters.js"></script>
+<script src="amigos.js"></script>
+<script src="notificaciones.js"></script>
+<script src="chat.js"></script>
+
+<script>
+(() => {
+  const POSTS_KEY = 'kixuz_posts_v1';
+  const VINCULOS_KEY = 'kixuz_vinculos_v1';
+  const CLANES_KEY = 'kixuz_clanes_v1';
+
+  const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const normHandle = h => {
+    const limp = String(h || '').trim().toLowerCase().replace(/^@+/, '').replace(/\s+/g, '_');
+    return limp ? '@' + limp : '';
+  };
+
+  function getCharParam() {
+    const p = new URLSearchParams(window.location.search);
+    return normHandle(p.get('char') || '');
+  }
+
+  function getActiveChar() {
+    if (window.KIXUZ_ACTIVE_CHAR && !window.KIXUZ_ACTIVE_CHAR.esPlaceholder) {
+      return window.KIXUZ_ACTIVE_CHAR;
+    }
+    try {
+      const raw = JSON.parse(localStorage.getItem('kixuz_personaje_activo') || 'null');
+      if (raw && raw.handle) return raw;
+    } catch {}
+    try {
+      const list = JSON.parse(localStorage.getItem('kixuz_subpersonajes') || '[]');
+      if (Array.isArray(list) && list.length) return list[0];
+    } catch {}
+    return { nombre: 'Personaje', handle: '@rol', habilidades: [], debilidades: [] };
+  }
+
+  let viewedChar = null;
+  let sortMode = 'recent';
+  let draftImages = { avatar: '', banner: '', fondo: '' };
+
+  function isOwnProfile() {
+    const activeH = normHandle(getActiveChar()?.handle);
+    const viewedH = normHandle(viewedChar?.handle);
+    if (!activeH || !viewedH) return false;
+    return activeH === viewedH;
+  }
+
+  function compressImage(file, maxW = 900, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxW / (img.width || maxW));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function getPartnerRelation(charObj) {
+    const h = normHandle(charObj?.handle);
+    const directHandle = normHandle(charObj?.pareja || charObj?.estadoSentimentalHandle || '');
+    const directLabel = String(charObj?.estadoSentimental || '').trim();
+    if (directHandle) {
+      const label = directLabel || 'En pareja con';
+      return { label, handle: directHandle };
+    }
+    try {
+      const vinculos = JSON.parse(localStorage.getItem(VINCULOS_KEY) || '[]');
+      const match = vinculos.find(v => {
+        const rel = String(v.relacion || '').toLowerCase();
+        const isPartnerRel = rel.includes('casad') || rel.includes('pareja') || rel.includes('espos') || rel.includes('compromet');
+        if (!isPartnerRel) return false;
+        const a = normHandle(v.deHandle || v.origenHandle);
+        const b = normHandle(v.paraHandle || v.destinoHandle);
+        return a === h || b === h;
+      });
+      if (match) {
+        const a = normHandle(match.deHandle || match.origenHandle);
+        const b = normHandle(match.paraHandle || match.destinoHandle);
+        const other = a === h ? b : a;
+        return { label: match.relacion || 'En pareja con', handle: other };
+      }
+    } catch {}
+    return null;
+  }
+
+  function getBelongings(charObj) {
+    const h = normHandle(charObj?.handle);
+    const items = [];
+    const seen = new Set();
+
+    const addItem = (text, href) => {
+      const key = `${text}|${href}`;
+      if (!text || seen.has(key)) return;
+      seen.add(key);
+      items.push({ text, href });
+    };
+
+    try {
+      const clanes = JSON.parse(localStorage.getItem(CLANES_KEY) || '[]');
+      if (Array.isArray(clanes)) {
+        clanes.forEach(c => {
+          const miembros = Array.isArray(c.miembros) ? c.miembros : [];
+          const pertenece = miembros.some(m => normHandle(m.handle || m) === h);
+          if (pertenece && c.nombre) {
+            addItem(`Clan: ${c.nombre}`, `familia.html?char=${encodeURIComponent(h)}&clan=${encodeURIComponent(c.id || c.nombre)}`);
+          }
+        });
+      }
+    } catch {}
+
+    try {
+      const vinculos = JSON.parse(localStorage.getItem(VINCULOS_KEY) || '[]');
+      if (Array.isArray(vinculos)) {
+        const tieneFamilia = vinculos.some(v =>
+          normHandle(v.deHandle || v.origenHandle) === h || normHandle(v.paraHandle || v.destinoHandle) === h
+        );
+        if (tieneFamilia) {
+          addItem('Árbol Familiar', `familia.html?char=${encodeURIComponent(h)}`);
+        }
+      }
+    } catch {}
+
+    return items;
+  }
+
+  function renderProfileSidebar() {
+    const c = viewedChar;
+    if (!c) return;
+
+    const h = normHandle(c.handle || '@rol');
+    const name = String(c.nombre || h.replace(/^@/, '') || 'Personaje').trim();
+
+    document.getElementById('profileName').textContent = name;
+    document.getElementById('profileHandle').textContent = h;
+
+    const bannerEl = document.getElementById('profileBanner');
+    if (c.banner) {
+      bannerEl.style.backgroundImage = `url('${c.banner.replace(/'/g, '%27')}')`;
+    } else {
+      bannerEl.style.backgroundImage = 'linear-gradient(135deg, #6C3CE0, #2DD4C4)';
+    }
+
+    const avatarEl = document.getElementById('profileAvatar');
+    avatarEl.style.backgroundImage = `url('${(c.avatar || 'img/avatar-kixuz.webp').replace(/'/g, '%27')}')`;
+
+    if (c.fondo) {
+      document.body.style.backgroundImage = `url('${c.fondo.replace(/'/g, '%27')}')`;
+      document.body.classList.add('has-custom-bg');
+    } else {
+      document.body.style.backgroundImage = '';
+      document.body.classList.remove('has-custom-bg');
+    }
+
+    // Relación de pareja al lado del @usuario
+    const partnerSlot = document.getElementById('partnerStatusSlot');
+    const partner = getPartnerRelation(c);
+    if (partner && partner.handle) {
+      partnerSlot.innerHTML = `
+        <div class="relation-badge">
+          <span>${esc(partner.label)}:</span>
+          <a href="perfil.html?char=${encodeURIComponent(partner.handle)}">${esc(partner.handle)}</a>
+        </div>
+      `;
+    } else {
+      partnerSlot.innerHTML = '';
+    }
+
+    // Enlaces solo a Clanes / Familia a los que pertenece
+    const tagsEl = document.getElementById('belongingTags');
+    const belongs = getBelongings(c);
+    tagsEl.innerHTML = belongs.map(b =>
+      `<a class="belonging-chip" href="${esc(b.href)}">${esc(b.text)}</a>`
+    ).join('');
+
+    // Botón de amistad solo cuando se visita el perfil de otro personaje
+    const friendSlot = document.getElementById('friendRelationSlot');
+    if (!isOwnProfile() && window.KIXUZ_AMIGOS) {
+      const yaAmigo = window.KIXUZ_AMIGOS.esAmigo(h);
+      const pendiente = window.KIXUZ_AMIGOS.tieneSolicitudPendiente(h);
+      if (yaAmigo) {
+        friendSlot.innerHTML = `
+          <button type="button" class="friend-action-btn is-friend" id="btnFriendToggle" title="Ya son amigos">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Amigos</span>
+          </button>
+        `;
+      } else {
+        friendSlot.innerHTML = `
+          <button type="button" class="friend-action-btn" id="btnFriendToggle" title="${pendiente ? 'Solicitud pendiente' : 'Agregar amigo'}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>${pendiente ? 'Solicitado' : 'Amigo'}</span>
+          </button>
+        `;
+      }
+      document.getElementById('btnFriendToggle')?.addEventListener('click', async () => {
+        if (yaAmigo) {
+          await window.KIXUZ_AMIGOS.eliminarAmigo(h);
+        } else if (!pendiente) {
+          await window.KIXUZ_AMIGOS.enviarSolicitudAmistad({ nombre: name, handle: h, deHandle: getActiveChar()?.handle });
+        }
+        renderProfileSidebar();
+      });
+    } else {
+      friendSlot.innerHTML = '';
+    }
+
+    // Botones de editar info y fotos solo en tu propio personaje
+    const controlsSlot = document.getElementById('ownerControlsSlot');
+    if (isOwnProfile()) {
+      controlsSlot.innerHTML = `
+        <div class="edit-actions-row">
+          <button type="button" class="btn-action" id="openEditInfoBtn">✏️ Editar info</button>
+          <button type="button" class="btn-action" id="openEditImagesBtn">🖼️ Editar fotos</button>
+        </div>
+      `;
+      document.getElementById('openEditInfoBtn')?.addEventListener('click', openEditInfoModal);
+      document.getElementById('openEditImagesBtn')?.addEventListener('click', openEditImagesModal);
+    } else {
+      controlsSlot.innerHTML = `<div class="readonly-pill">Modo lectura: podés ver su información e imágenes sin editarlas.</div>`;
+    }
+
+    // Desplegables: Biografía, Datos Básicos, Habilidades (1-100), Debilidades (1-100), Amigos
+    document.getElementById('bioContent').textContent = c.bio || 'Sin biografía registrada.';
+
+    const infoItems = [
+      ['Especie', c.especie || '—'],
+      ['Género', c.genero || '—'],
+      ['Edad', c.edad || '—'],
+      ['Ocupación', c.ocupacion || '—']
+    ];
+    document.getElementById('basicInfoGrid').innerHTML = infoItems.map(([k, v]) =>
+      `<div class="info-box"><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`
+    ).join('');
+
+    const skills = Array.isArray(c.habilidades) ? c.habilidades : [];
+    document.getElementById('skillsList').innerHTML = skills.length
+      ? skills.map(s => {
+          const val = Math.max(1, Math.min(100, Number(s.nivel ?? s.valor ?? 50) || 50));
+          return `
+            <div class="stat-item">
+              <div class="stat-top"><span>${esc(s.nombre || 'Habilidad')}</span><span>${val}/100</span></div>
+              <div class="stat-track"><div class="stat-fill" style="width:${val}%;"></div></div>
             </div>
+          `;
+        }).join('')
+      : 'Sin habilidades registradas.';
 
-            <div class="sidebar-body">
-                <details open>
-                    <summary>Datos Básicos</summary>
-                    <div class="details-content" id="expedienteContent">
-                        <p><strong>Edad:</strong> —</p>
-                        <p><strong>Especie:</strong> —</p>
-                        <p><strong>Género:</strong> —</p>
-                        <p><strong>Ocupación:</strong> —</p>
-                    </div>
-                </details>
-
-                <details open>
-                    <summary>Biografía</summary>
-                    <div class="details-content" id="bioContent">
-                        <p>Sin biografía cargada todavía.</p>
-                    </div>
-                </details>
-
-                <details open>
-                    <summary>Habilidades & Debilidades (1–100)</summary>
-                    <div class="details-content" id="statsContent">
-                        <p style="opacity:0.75;">Sin habilidades ni debilidades cargadas.</p>
-                    </div>
-                </details>
-
-                <details>
-                    <summary>Familia & Lazos</summary>
-                    <div class="details-content" id="familyContent">
-                        <p>Vínculos familiares del personaje.</p>
-                        <a href="familia.html" class="btn-familia" id="linkArbolFamilia">Ver Árbol Familiar</a>
-                    </div>
-                </details>
+    const weaks = Array.isArray(c.debilidades) ? c.debilidades : [];
+    document.getElementById('weaknessesList').innerHTML = weaks.length
+      ? weaks.map(w => {
+          const val = Math.max(1, Math.min(100, Number(w.nivel ?? w.valor ?? 50) || 50));
+          return `
+            <div class="stat-item">
+              <div class="stat-top"><span>${esc(w.nombre || 'Debilidad')}</span><span>${val}/100</span></div>
+              <div class="stat-track"><div class="stat-fill weak" style="width:${val}%;"></div></div>
             </div>
-        </aside>
+          `;
+        }).join('')
+      : 'Sin debilidades registradas.';
 
-        <main class="profile-wall-col">
-            <form class="card create-post" id="wallComposerForm">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; font-size:13px;">
-                    <strong id="wallComposerLabel">Publicar en este muro</strong>
-                    <div style="display:inline-flex; align-items:center; gap:8px;">
-                        <span id="wallActorLabel" style="opacity:0.8;"></span>
-                        <span id="wallPostModeSlot"></span>
-                    </div>
-                </div>
-                <textarea id="wallPostTextarea" placeholder="Escribí un mensaje en este muro o etiquetá @usuario... (Shift + Enter: salto de línea)"></textarea>
-                <div class="create-post-actions">
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <select id="wallUniverseSelect" class="universe-select">
-                            <option value="">Sin etiqueta de universo</option>
-                        </select>
-                        <span style="font-size:12px; opacity:0.75;">Enter envía · Shift + Enter baja de línea</span>
-                    </div>
-                    <button type="submit" class="submit-btn">Publicar en muro</button>
-                </div>
+    const amigos = window.KIXUZ_AMIGOS ? window.KIXUZ_AMIGOS.leerAmigos() : [];
+    document.getElementById('friendsCountBadge').textContent = String(amigos.length);
+    document.getElementById('friendsListBox').innerHTML = amigos.length
+      ? amigos.map(a => `
+          <div class="friend-row">
+            <a href="perfil.html?char=${encodeURIComponent(a.handle)}">${esc(a.nombre)} <span style="color:var(--acento);">${esc(a.handle)}</span></a>
+          </div>
+        `).join('')
+      : 'No hay amigos agregados todavía.';
+
+    const activeChar = getActiveChar();
+    document.getElementById('postingAsLabel').textContent = `Escribiendo como: ${activeChar.nombre} (${normHandle(activeChar.handle)})`;
+    document.getElementById('wallOwnerLabel').textContent = `Muro de ${h}`;
+  }
+
+  function readLocalPosts() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(POSTS_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLocalPosts(posts) {
+    try {
+      localStorage.setItem(POSTS_KEY, JSON.stringify(posts.slice(0, 120)));
+    } catch {}
+  }
+
+  function renderWall() {
+    const h = normHandle(viewedChar?.handle);
+    const feedEl = document.getElementById('profileFeed');
+    const activeChar = getActiveChar();
+    const activeH = normHandle(activeChar?.handle);
+
+    let posts = readLocalPosts().filter(p => {
+      const autorH = normHandle(p.autorHandle);
+      const muroH = normHandle(p.muroHandle);
+      return autorH === h || muroH === h;
+    });
+
+    if (sortMode === 'kixiz') {
+      posts = [...posts].sort((a, b) => (Number(b.kixiz) || 0) - (Number(a.kixiz) || 0));
+    }
+
+    if (!posts.length) {
+      feedEl.innerHTML = `<div class="card post-card"><p style="color:var(--texto-suave); font-size:13.5px;">Todavía no hay publicaciones en este muro.</p></div>`;
+      return;
+    }
+
+    feedEl.innerHTML = posts.map(p => {
+      const kixCount = Number(p.kixiz) || 0;
+      const respuestas = Array.isArray(p.respuestas) ? p.respuestas : [];
+      const puedeBorrarPost = Boolean(
+        window.KIXUZ_DB?.puedeEliminar?.(p.autorUid, p.autorHandle) ||
+        normHandle(p.autorHandle) === activeH
+      );
+
+      return `
+        <article class="card post-card" data-post-id="${esc(p.id)}">
+          <div class="post-top">
+            <div class="post-author-wrap">
+              <img class="post-avatar" src="${esc(p.autorAvatar || 'img/avatar-kixuz.webp')}" alt="${esc(p.autorNombre || 'Avatar')}">
+              <div>
+                <a class="post-author-link" href="perfil.html?char=${encodeURIComponent(p.autorHandle || '')}">${esc(p.autorNombre || 'Personaje')}</a>
+                <div class="post-handle">${esc(p.autorHandle || '')}${p.universo ? ' · ' + esc(p.universo.startsWith('#') ? p.universo : '#' + p.universo) : ''}</div>
+              </div>
+            </div>
+            ${puedeBorrarPost ? `<button type="button" class="icon-btn btn-del-post" title="Eliminar">🗑️</button>` : ''}
+          </div>
+          <div class="post-text">${esc(p.contenido || '')}</div>
+          ${p.imagen ? `<img class="post-img" src="${esc(p.imagen)}" alt="Adjunto">` : ''}
+          <div class="post-actions">
+            <button type="button" class="icon-btn btn-kix">🔥 Kixiz <span>${kixCount}</span></button>
+          </div>
+          <div class="comments-box">
+            ${respuestas.map(r => `
+              <div class="comment-item">
+                <div><strong>${esc(r.autor || 'Usuario')}:</strong> ${esc(r.texto || '')}</div>
+              </div>
+            `).join('')}
+            <form class="comment-form" data-pid="${esc(p.id)}">
+              <input type="text" class="kixuz-input comment-input" placeholder="Escribir un comentario...">
+              <button type="submit" class="btn-action">Responder</button>
             </form>
-
-            <section id="profileFeed"></section>
-        </main>
-    </div>
-
-    <div class="kixuz-modal-backdrop" id="modalEditFicha">
-        <div class="kixuz-modal-box">
-            <h3 style="margin-bottom:12px; color:var(--acento);">Editar información del personaje</h3>
-            <div class="kixuz-modal-field">
-                <label>Nombre</label>
-                <input type="text" id="fNombre">
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Edad</label>
-                <input type="text" id="fEdad">
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Especie / Raza</label>
-                <input type="text" id="fEspecie">
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Género</label>
-                <input type="text" id="fGenero">
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Ocupación</label>
-                <input type="text" id="fOcupacion">
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Universo (solo de los creados)</label>
-                <select id="fUniverso">
-                    <option value="">Sin universo</option>
-                </select>
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Pareja/s (@usuario, separadas por coma)</label>
-                <input type="text" id="fPareja" placeholder="Ej. @liam_miller">
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Biografía</label>
-                <textarea id="fBio" rows="3"></textarea>
-            </div>
-
-            <div class="kixuz-modal-field">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <label>Habilidades (1 a 100)</label>
-                    <button type="button" class="btn-sec" id="btnAddHab" style="padding:3px 8px; font-size:11px;">+ Habilidad</button>
-                </div>
-                <div id="editHabList"></div>
-            </div>
-
-            <div class="kixuz-modal-field">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <label>Debilidades (1 a 100)</label>
-                    <button type="button" class="btn-sec" id="btnAddDeb" style="padding:3px 8px; font-size:11px;">+ Debilidad</button>
-                </div>
-                <div id="editDebList"></div>
-            </div>
-
-            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
-                <button type="button" class="btn-sec" id="btnCloseFicha">Cancelar</button>
-                <button type="button" class="submit-btn" id="btnSaveFicha">Guardar</button>
-            </div>
-        </div>
-    </div>
-
-    <div class="kixuz-modal-backdrop" id="modalEditFotos">
-        <div class="kixuz-modal-box">
-            <h3 style="margin-bottom:12px; color:var(--acento);">Imágenes del perfil</h3>
-            <div class="kixuz-modal-field">
-                <label>Avatar (subir archivo o pegar URL)</label>
-                <input type="file" id="fAvatarFile" accept="image/*">
-                <input type="text" id="fAvatarUrl" placeholder="img/avatar-kixuz.webp">
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Banner (subir archivo o pegar URL)</label>
-                <input type="file" id="fBannerFile" accept="image/*">
-                <input type="text" id="fBannerUrl" placeholder="img/banner-kixuz.webp">
-            </div>
-            <div class="kixuz-modal-field">
-                <label>Fondo de página (subir archivo o pegar URL)</label>
-                <input type="file" id="fFondoFile" accept="image/*">
-                <input type="text" id="fFondoUrl" placeholder="Opcional">
-            </div>
-            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
-                <button type="button" class="btn-sec" id="btnCloseFotos">Cancelar</button>
-                <button type="button" class="submit-btn" id="btnSaveFotos">Guardar fotos</button>
-            </div>
-        </div>
-    </div>
-
-    <script src="navbar-ui.js"></script>
-    <script src="theme.js"></script>
-    <script src="characters.js"></script>
-    <script src="buscador-global.js"></script>
-    <script src="interacciones-muro.js"></script>
-    <script src="notificaciones.js"></script>
-    <script src="chat.js"></script>
-    <script type="module" src="firebase-config.js"></script>
-
-    <script>
-        (() => {
-            const POSTS_KEY = 'kixuz_posts_v1';
-            const SUBS_KEY = 'kixuz_subpersonajes';
-            const ACT_KEY = 'kixuz_personaje_activo';
-
-            const normH = v => {
-                const s = String(v || '').trim().toLowerCase().replace(/^@+/, '').replace(/\s+/g, '_');
-                return s ? '@' + s : '';
-            };
-
-            const esc = s => String(s || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-
-            function clamp100(val) {
-                const n = Number(val);
-                if (!Number.isFinite(n)) return 50;
-                return Math.max(1, Math.min(100, Math.round(n)));
-            }
-
-            function leerPosts() {
-                try {
-                    const arr = JSON.parse(localStorage.getItem(POSTS_KEY) || '[]');
-                    return Array.isArray(arr) ? arr : [];
-                } catch { return []; }
-            }
-
-            function guardarPosts(arr) {
-                try { localStorage.setItem(POSTS_KEY, JSON.stringify(arr.slice(0, 200))); } catch {}
-            }
-
-            function leerSubs() {
-                try {
-                    const arr = JSON.parse(localStorage.getItem(SUBS_KEY) || '[]');
-                    if (!Array.isArray(arr)) return [];
-                    return arr.filter(p => p && !p.esPlaceholder && normH(p.handle) !== '@cypher_hacker');
-                } catch { return []; }
-            }
-
-            function guardarSubs(arr) {
-                try { localStorage.setItem(SUBS_KEY, JSON.stringify(arr)); } catch {}
-            }
-
-            function obtenerUniversosReales() {
-                const res = [];
-                const vistos = new Set();
-                const bloqueados = new Set(['#sector4', '#nexocentral', '#tierrasaltas', 'sector 4', 'sector4']);
-                try {
-                    const unis = JSON.parse(localStorage.getItem('kixuz_universos_v1') || '[]');
-                    if (Array.isArray(unis)) {
-                        unis.forEach(u => {
-                            if (!u || u.esEjemplo || u.esPrueba) return;
-                            const raw = String(u.tag || u.nombre || '').trim();
-                            if (!raw || bloqueados.has(raw.toLowerCase())) return;
-                            const tag = raw.startsWith('#') ? raw : '#' + raw.replace(/\s+/g, '');
-                            if (bloqueados.has(tag.toLowerCase()) || vistos.has(tag.toLowerCase())) return;
-                            vistos.add(tag.toLowerCase());
-                            res.push({ tag, nombre: u.nombre || tag });
-                        });
-                    }
-                } catch {}
-                return res;
-            }
-
-            function obtenerParamCharUrl() {
-                const params = new URLSearchParams(window.location.search);
-                const charParam = params.get('char') || params.get('handle') || '';
-                return normH(charParam);
-            }
-
-            function obtenerMuroHandleActual() {
-                const urlChar = obtenerParamCharUrl();
-                if (urlChar) return urlChar;
-
-                const actor = window.KIXUZ_INTERACCIONES?.obtenerActorActual
-                    ? window.KIXUZ_INTERACCIONES.obtenerActorActual()
-                    : { handle: '' };
-                if (normH(actor.handle) && normH(actor.handle) !== '@invitado') {
-                    return normH(actor.handle);
-                }
-                const subs = leerSubs();
-                if (subs.length > 0) return normH(subs[0].handle || subs[0].nombre);
-                return '@personaje';
-            }
-
-            let personajeActual = null;
-            let wallModeSwitch = null;
-
-            function montarSwitchPost() {
-                const slot = document.getElementById('wallPostModeSlot');
-                if (!slot || slot.children.length) return;
-                if (window.KIXUZ_INTERACCIONES?.crearSwitchOcIc) {
-                    wallModeSwitch = window.KIXUZ_INTERACCIONES.crearSwitchOcIc('IC');
-                    slot.appendChild(wallModeSwitch);
-                }
-            }
-
-            function cargarSelectoresUniversos(valorSeleccionadoModal = '') {
-                const reales = obtenerUniversosReales();
-
-                const selMuro = document.getElementById('wallUniverseSelect');
-                if (selMuro) {
-                    const prev = selMuro.value;
-                    selMuro.innerHTML = `<option value="">Sin etiqueta de universo</option>`;
-                    reales.forEach(u => {
-                        const opt = document.createElement('option');
-                        opt.value = u.tag;
-                        opt.textContent = u.tag;
-                        selMuro.appendChild(opt);
-                    });
-                    if (prev && reales.some(u => u.tag === prev)) selMuro.value = prev;
-                }
-
-                const selFicha = document.getElementById('fUniverso');
-                if (selFicha) {
-                    selFicha.innerHTML = `<option value="">Sin universo</option>`;
-                    reales.forEach(u => {
-                        const opt = document.createElement('option');
-                        opt.value = u.tag;
-                        opt.textContent = `${u.nombre} (${u.tag})`;
-                        selFicha.appendChild(opt);
-                    });
-                    if (valorSeleccionadoModal && reales.some(u => u.tag.toLowerCase() === valorSeleccionadoModal.toLowerCase())) {
-                        selFicha.value = reales.find(u => u.tag.toLowerCase() === valorSeleccionadoModal.toLowerCase()).tag;
-                    }
-                }
-            }
-
-            function obtenerEtiquetaFamiliaPersonaje(handle) {
-                try {
-                    const famData = JSON.parse(localStorage.getItem('kixuz_familia_clan_v1') || '{}');
-                    const mapEtiquetas = famData.miembrosFamiliaEtiquetas || {};
-                    if (mapEtiquetas[handle]) return mapEtiquetas[handle];
-                } catch {}
-                return 'Familia';
-            }
-
-            function aplicarImagenesPerfil(pj) {
-                const avatarEl = document.getElementById('profileAvatar');
-                const bannerEl = document.getElementById('profileBanner');
-
-                const avatarSrc = pj.avatar || pj.avatarData || 'img/avatar-kixuz.webp';
-                const bannerSrc = pj.banner || pj.bannerData || 'img/banner-kixuz.webp';
-                const fondoSrc = pj.fondo || pj.fondoData || '';
-
-                if (avatarEl) {
-                    avatarEl.style.backgroundImage = `url("${avatarSrc}")`;
-                }
-                if (bannerEl) {
-                    bannerEl.style.backgroundImage = `url("${bannerSrc}")`;
-                }
-                if (fondoSrc) {
-                    document.body.style.backgroundImage = `linear-gradient(rgba(21, 10, 36, 0.72), rgba(21, 10, 36, 0.92)), url("${fondoSrc}")`;
-                } else {
-                    document.body.style.backgroundImage = `linear-gradient(rgba(21, 10, 36, 0.75), rgba(21, 10, 36, 0.93)), url('img/banner-kixuz.webp')`;
-                }
-            }
-
-            function renderHabilidadesYDebilidades(pj) {
-                const box = document.getElementById('statsContent');
-                if (!box) return;
-                const habs = Array.isArray(pj.habilidades) ? pj.habilidades.filter(h => h && String(h.nombre || '').trim()) : [];
-                const debs = Array.isArray(pj.debilidades) ? pj.debilidades.filter(d => d && String(d.nombre || '').trim()) : [];
-
-                if (!habs.length && !debs.length) {
-                    box.innerHTML = `<p style="opacity:0.75;">Sin habilidades ni debilidades cargadas.</p>`;
-                    return;
-                }
-
-                let html = '';
-                if (habs.length) {
-                    html += `<div class="stats-subtitle">Habilidades</div>`;
-                    html += habs.map(h => {
-                        const val = clamp100(h.valor ?? h.puntaje ?? 50);
-                        return `
-                            <div class="stat-row">
-                                <span class="stat-name">${esc(h.nombre)}</span>
-                                <div class="stat-bar-container"><div class="stat-bar-fill" style="width:${val}%;"></div></div>
-                                <span class="stat-val">${val}/100</span>
-                            </div>
-                        `;
-                    }).join('');
-                }
-                if (debs.length) {
-                    html += `<div class="stats-subtitle weak-title">Debilidades</div>`;
-                    html += debs.map(d => {
-                        const val = clamp100(d.valor ?? d.puntaje ?? 50);
-                        return `
-                            <div class="stat-row">
-                                <span class="stat-name">${esc(d.nombre)}</span>
-                                <div class="stat-bar-container"><div class="stat-bar-fill weak" style="width:${val}%;"></div></div>
-                                <span class="stat-val">${val}/100</span>
-                            </div>
-                        `;
-                    }).join('');
-                }
-                box.innerHTML = html;
-            }
-
-            function agregarFilaAtributo(contenedor, item = { nombre: '', valor: 50 }) {
-                const row = document.createElement('div');
-                row.className = 'attr-edit-row';
-                row.innerHTML = `
-                    <input type="text" class="attr-name-inp" placeholder="Nombre" value="${esc(item.nombre || '')}">
-                    <input type="number" class="attr-val-inp" min="1" max="100" value="${clamp100(item.valor ?? 50)}">
-                    <button type="button" class="btn-del-post btn-rm-attr" title="Quitar">✕</button>
-                `;
-                row.querySelector('.btn-rm-attr').addEventListener('click', () => row.remove());
-                contenedor.appendChild(row);
-            }
-
-            function leerFilasAtributo(contenedor) {
-                if (!contenedor) return [];
-                const out = [];
-                contenedor.querySelectorAll('.attr-edit-row').forEach(row => {
-                    const nombre = String(row.querySelector('.attr-name-inp')?.value || '').trim();
-                    const valor = clamp100(row.querySelector('.attr-val-inp')?.value);
-                    if (nombre) out.push({ nombre, valor });
-                });
-                return out;
-            }
-
-            async function renderPerfilYMuro() {
-                montarSwitchPost();
-                cargarSelectoresUniversos();
-                const muroHandle = obtenerMuroHandleActual();
-
-                let vista = {
-                    personaje: {
-                        nombre: muroHandle.replace(/^@/, '') || 'Personaje',
-                        handle: muroHandle,
-                        universo: '',
-                        bio: '',
-                        habilidades: [],
-                        debilidades: []
-                    },
-                    esDueno: false,
-                    esVisitante: false
-                };
-
-                if (window.KIXUZ_CHARS?.obtenerPersonajeParaVista) {
-                    try {
-                        vista = await window.KIXUZ_CHARS.obtenerPersonajeParaVista(muroHandle);
-                    } catch {}
-                }
-
-                const localSub = leerSubs().find(p => normH(p.handle || p.nombre) === muroHandle);
-                const pj = { ...(vista.personaje || {}), ...(localSub || {}) };
-                const handleFinal = normH(pj.handle) || muroHandle;
-                const nombreMuro = pj.nombre || handleFinal.replace(/^@/, '') || 'Personaje';
-                pj.handle = handleFinal;
-                pj.nombre = nombreMuro;
-                personajeActual = pj;
-
-                const esPropiaCuenta = Boolean(localSub) || Boolean(vista.esDueno);
-                document.getElementById('ownerActions').style.display = esPropiaCuenta ? 'flex' : 'none';
-                document.getElementById('visitorNotice').style.display = esPropiaCuenta ? 'none' : 'block';
-
-                document.title = `Perfil de ${nombreMuro} - KIXUZ`;
-                document.getElementById('profileTitle').textContent = nombreMuro;
-                document.getElementById('profileHandle').textContent = handleFinal;
-
-                const reales = obtenerUniversosReales();
-                const uniRaw = String(pj.universo || '').trim();
-                const uniMatch = reales.find(u => u.tag.toLowerCase() === uniRaw.toLowerCase() || u.nombre.toLowerCase() === uniRaw.toLowerCase());
-                const tagUni = document.getElementById('tagUniverso');
-                if (uniMatch) {
-                    tagUni.style.display = 'inline-flex';
-                    tagUni.textContent = uniMatch.tag;
-                    tagUni.href = `universo.html?u=${encodeURIComponent(uniMatch.tag)}`;
-                } else {
-                    tagUni.style.display = 'none';
-                }
-
-                const famEtiqueta = obtenerEtiquetaFamiliaPersonaje(handleFinal);
-                const tagFam = document.getElementById('tagFamilia');
-                tagFam.textContent = famEtiqueta;
-                tagFam.href = `familia.html?char=${encodeURIComponent(handleFinal)}`;
-                document.getElementById('linkArbolFamilia').href = `familia.html?char=${encodeURIComponent(handleFinal)}`;
-
-                const tagRel = document.getElementById('tagRelacion');
-                const parejas = String(pj.pareja || pj.estadoSentimentalHandle || '')
-                    .split(',')
-                    .map(x => normH(x))
-                    .filter(Boolean);
-                if (parejas.length) {
-                    tagRel.innerHTML = `Pareja:&nbsp;` + parejas.map(pH =>
-                        `<a href="perfil.html?char=${encodeURIComponent(pH)}">${esc(pH)}</a>`
-                    ).join(',&nbsp;');
-                } else {
-                    tagRel.textContent = 'Sin pareja';
-                }
-
-                aplicarImagenesPerfil(pj);
-
-                document.getElementById('expedienteContent').innerHTML = `
-                    <p><strong>Edad:</strong> ${esc(pj.edad || '—')}</p>
-                    <p><strong>Especie:</strong> ${esc(pj.especie || '—')}</p>
-                    <p><strong>Género:</strong> ${esc(pj.genero || '—')}</p>
-                    <p><strong>Ocupación:</strong> ${esc(pj.ocupacion || '—')}</p>
-                `;
-
-                document.getElementById('bioContent').innerHTML = pj.bio
-                    ? `<p>${esc(pj.bio)}</p>`
-                    : `<p style="opacity:0.75;">Sin biografía cargada todavía.</p>`;
-
-                renderHabilidadesYDebilidades(pj);
-
-                const actor = window.KIXUZ_INTERACCIONES?.obtenerActorActual
-                    ? window.KIXUZ_INTERACCIONES.obtenerActorActual()
-                    : { nombre: 'Invitado', handle: '@invitado' };
-
-                document.getElementById('wallComposerLabel').textContent = `Publicar en el muro de ${nombreMuro} (${handleFinal})`;
-                document.getElementById('wallActorLabel').textContent = `Como ${actor.nombre} (${actor.handle})`;
-                document.getElementById('wallPostTextarea').placeholder = `Escribí un mensaje en este muro o etiquetá @usuario... (Shift + Enter: salto de línea)`;
-
-                const feed = document.getElementById('profileFeed');
-                if (!feed) return;
-                feed.innerHTML = '';
-
-                const postsMuro = leerPosts().filter(p =>
-                    normH(p.muroHandle) === handleFinal || normH(p.autorHandle) === handleFinal
-                );
-
-                if (!postsMuro.length) {
-                    feed.innerHTML = `<div class="card" style="opacity:0.78;">Este muro aún no tiene publicaciones. ¡Dejá la primera!</div>`;
-                    return;
-                }
-
-                postsMuro.forEach(post => {
-                    const card = document.createElement('article');
-                    card.className = 'card';
-                    const autorHref = `perfil.html?char=${encodeURIComponent(post.autorHandle || '')}`;
-                    const destinoH = normH(post.muroHandle);
-                    const destinoBadge = destinoH && destinoH !== normH(post.autorHandle)
-                        ? ` &gt; <a href="perfil.html?char=${encodeURIComponent(destinoH)}" class="post-author">${esc(destinoH)}</a>`
-                        : '';
-
-                    const badgeModo = window.KIXUZ_INTERACCIONES?.crearBadgeModo
-                        ? window.KIXUZ_INTERACCIONES.crearBadgeModo(post.modo || 'IC')
-                        : '';
-
-                    const cuerpoHtml = window.KIXUZ_INTERACCIONES?.formatearTextoConMenciones
-                        ? window.KIXUZ_INTERACCIONES.formatearTextoConMenciones(post.contenido || '')
-                        : esc(post.contenido || '');
-
-                    const canDel = normH(post.autorHandle) === normH(actor.handle) || Boolean(window.KIXUZ_DB?.esAdmin);
-
-                    card.innerHTML = `
-                        <div class="post-header">
-                            <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                ${badgeModo}
-                                <a href="${autorHref}" class="post-author">${esc(post.autorNombre || 'Personaje')}</a>
-                                <span style="opacity:0.7; font-size:12.5px;">${esc(post.autorHandle || '')}</span>
-                                ${destinoBadge}
-                            </div>
-                            <div style="display:inline-flex; align-items:center; gap:8px;">
-                                ${post.universo ? `<span style="font-size:12px; color:var(--acento); font-weight:700;">${esc(post.universo)}</span>` : ''}
-                                ${canDel ? `<button type="button" class="btn-del-post">Eliminar</button>` : ''}
-                            </div>
-                        </div>
-                        <div class="post-body">${cuerpoHtml}</div>
-                        <div class="post-interacciones"></div>
-                    `;
-
-                    if (canDel) {
-                        card.querySelector('.btn-del-post').addEventListener('click', () => {
-                            const restantes = leerPosts().filter(x => x.id !== post.id);
-                            guardarPosts(restantes);
-                            renderPerfilYMuro();
-                        });
-                    }
-
-                    const interSlot = card.querySelector('.post-interacciones');
-                    if (window.KIXUZ_INTERACCIONES?.montarBloqueInteracciones) {
-                        window.KIXUZ_INTERACCIONES.montarBloqueInteracciones(interSlot, post, () => renderPerfilYMuro());
-                    }
-                    feed.appendChild(card);
-                });
-            }
-
-            const modalFicha = document.getElementById('modalEditFicha');
-            const modalFotos = document.getElementById('modalEditFotos');
-            const editHabList = document.getElementById('editHabList');
-            const editDebList = document.getElementById('editDebList');
-
-            document.getElementById('btnAddHab').addEventListener('click', () => {
-                agregarFilaAtributo(editHabList, { nombre: '', valor: 50 });
-            });
-            document.getElementById('btnAddDeb').addEventListener('click', () => {
-                agregarFilaAtributo(editDebList, { nombre: '', valor: 50 });
-            });
-
-            document.getElementById('btnEditFicha').addEventListener('click', () => {
-                if (!personajeActual) return;
-                cargarSelectoresUniversos(personajeActual.universo || '');
-                document.getElementById('fNombre').value = personajeActual.nombre || '';
-                document.getElementById('fEdad').value = personajeActual.edad || '';
-                document.getElementById('fEspecie').value = personajeActual.especie || '';
-                document.getElementById('fGenero').value = personajeActual.genero || '';
-                document.getElementById('fOcupacion').value = personajeActual.ocupacion || '';
-                document.getElementById('fPareja').value = personajeActual.pareja || '';
-                document.getElementById('fBio').value = personajeActual.bio || '';
-
-                editHabList.innerHTML = '';
-                (Array.isArray(personajeActual.habilidades) ? personajeActual.habilidades : []).forEach(h => {
-                    agregarFilaAtributo(editHabList, h);
-                });
-
-                editDebList.innerHTML = '';
-                (Array.isArray(personajeActual.debilidades) ? personajeActual.debilidades : []).forEach(d => {
-                    agregarFilaAtributo(editDebList, d);
-                });
-
-                modalFicha.classList.add('open');
-            });
-
-            document.getElementById('btnCloseFicha').addEventListener('click', () => modalFicha.classList.remove('open'));
-            document.getElementById('btnSaveFicha').addEventListener('click', async () => {
-                if (!personajeActual) return;
-                const parejasLimpias = document.getElementById('fPareja').value
-                    .split(',')
-                    .map(x => normH(x))
-                    .filter(Boolean)
-                    .join(', ');
-
-                const updated = {
-                    ...personajeActual,
-                    nombre: document.getElementById('fNombre').value.trim() || personajeActual.nombre,
-                    edad: document.getElementById('fEdad').value.trim(),
-                    especie: document.getElementById('fEspecie').value.trim(),
-                    genero: document.getElementById('fGenero').value.trim(),
-                    ocupacion: document.getElementById('fOcupacion').value.trim(),
-                    universo: document.getElementById('fUniverso').value.trim(),
-                    pareja: parejasLimpias,
-                    bio: document.getElementById('fBio').value,
-                    habilidades: leerFilasAtributo(editHabList),
-                    debilidades: leerFilasAtributo(editDebList)
-                };
-                const subs = leerSubs();
-                const idx = subs.findIndex(p => normH(p.handle || p.nombre) === normH(updated.handle));
-                if (idx >= 0) subs[idx] = updated;
-                else subs.push(updated);
-                guardarSubs(subs);
-                try {
-                    const act = JSON.parse(localStorage.getItem(ACT_KEY) || 'null');
-                    if (act && normH(act.handle || act.nombre) === normH(updated.handle)) {
-                        localStorage.setItem(ACT_KEY, JSON.stringify(updated));
-                    }
-                } catch {}
-                if (window.KIXUZ_DB?.guardarSubpersonaje) {
-                    try { await window.KIXUZ_DB.guardarSubpersonaje(updated); } catch {}
-                }
-                modalFicha.classList.remove('open');
-                renderPerfilYMuro();
-            });
-
-            function comprimirImagenArchivo(fileInput, maxW, maxH, calidad, callback) {
-                const file = fileInput?.files?.[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = ev => {
-                    const img = new Image();
-                    img.onload = () => {
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > maxW || h > maxH) {
-                            const ratio = Math.min(maxW / w, maxH / h);
-                            w = Math.round(w * ratio);
-                            h = Math.round(h * ratio);
-                        }
-                        const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
-                        callback(canvas.toDataURL('image/webp', calidad));
-                    };
-                    img.src = ev.target.result;
-                };
-                reader.readAsDataURL(file);
-            }
-
-            document.getElementById('fAvatarFile').addEventListener('change', e => {
-                comprimirImagenArchivo(e.target, 320, 320, 0.82, dataUrl => {
-                    document.getElementById('fAvatarUrl').value = dataUrl;
-                });
-            });
-            document.getElementById('fBannerFile').addEventListener('change', e => {
-                comprimirImagenArchivo(e.target, 960, 360, 0.80, dataUrl => {
-                    document.getElementById('fBannerUrl').value = dataUrl;
-                });
-            });
-            document.getElementById('fFondoFile').addEventListener('change', e => {
-                comprimirImagenArchivo(e.target, 1280, 720, 0.78, dataUrl => {
-                    document.getElementById('fFondoUrl').value = dataUrl;
-                });
-            });
-
-            document.getElementById('btnEditFotos').addEventListener('click', () => {
-                if (!personajeActual) return;
-                document.getElementById('fAvatarUrl').value = personajeActual.avatar || '';
-                document.getElementById('fBannerUrl').value = personajeActual.banner || '';
-                document.getElementById('fFondoUrl').value = personajeActual.fondo || '';
-                modalFotos.classList.add('open');
-            });
-
-            document.getElementById('btnCloseFotos').addEventListener('click', () => modalFotos.classList.remove('open'));
-            document.getElementById('btnSaveFotos').addEventListener('click', async () => {
-                if (!personajeActual) return;
-                const updated = {
-                    ...personajeActual,
-                    avatar: document.getElementById('fAvatarUrl').value.trim(),
-                    banner: document.getElementById('fBannerUrl').value.trim(),
-                    fondo: document.getElementById('fFondoUrl').value.trim()
-                };
-                const subs = leerSubs();
-                const idx = subs.findIndex(p => normH(p.handle || p.nombre) === normH(updated.handle));
-                if (idx >= 0) subs[idx] = updated;
-                else subs.push(updated);
-                guardarSubs(subs);
-                try {
-                    const act = JSON.parse(localStorage.getItem(ACT_KEY) || 'null');
-                    if (act && normH(act.handle || act.nombre) === normH(updated.handle)) {
-                        localStorage.setItem(ACT_KEY, JSON.stringify(updated));
-                    }
-                } catch {}
-                if (window.KIXUZ_DB?.guardarSubpersonaje) {
-                    try { await window.KIXUZ_DB.guardarSubpersonaje(updated); } catch {}
-                }
-                modalFotos.classList.remove('open');
-                renderPerfilYMuro();
-            });
-
-            const form = document.getElementById('wallComposerForm');
-            const ta = document.getElementById('wallPostTextarea');
-            ta.addEventListener('keydown', e => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    form.requestSubmit();
-                }
-            });
-
-            form.addEventListener('submit', e => {
-                e.preventDefault();
-                const contenido = String(ta.value || '').replace(/^\n+|\n+$/g, '');
-                if (!contenido.trim()) return;
-
-                const actor = window.KIXUZ_INTERACCIONES?.obtenerActorActual
-                    ? window.KIXUZ_INTERACCIONES.obtenerActorActual()
-                    : { nombre: 'Invitado', handle: '@invitado', uid: '' };
-
-                const muroHandle = obtenerMuroHandleActual();
-                const universo = document.getElementById('wallUniverseSelect').value || '';
-                const modo = wallModeSwitch?.getMode ? wallModeSwitch.getMode() : 'IC';
-
-                const nuevoPost = {
-                    id: 'post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                    autorNombre: actor.nombre,
-                    autorHandle: actor.handle,
-                    autorUid: actor.uid,
-                    autorAvatar: window.KIXUZ_ACTIVE_CHAR?.avatar || '',
-                    muroHandle,
-                    universo,
-                    modo,
-                    contenido,
-                    kixiz: 0,
-                    kixPorUsuario: [],
-                    respuestas: [],
-                    creadoEn: Date.now()
-                };
-
-                const posts = leerPosts();
-                posts.unshift(nuevoPost);
-                guardarPosts(posts);
-                ta.value = '';
-                renderPerfilYMuro();
-            });
-
-            window.addEventListener('kixuz:personajes-actualizados', renderPerfilYMuro);
-            window.addEventListener('kixuz:sesion-actualizada', renderPerfilYMuro);
-            document.addEventListener('DOMContentLoaded', renderPerfilYMuro);
-            renderPerfilYMuro();
-        })();
-    </script>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    feedEl.querySelectorAll('.post-card').forEach(card => {
+      const pid = card.dataset.postId;
+      card.querySelector('.btn-kix')?.addEventListener('click', () => {
+        const all = readLocalPosts();
+        const target = all.find(x => String(x.id) === String(pid));
+        if (!target) return;
+        target.kixiz = (Number(target.kixiz) || 0) + 1;
+        saveLocalPosts(all);
+        if (window.KIXUZ_DB?.darKix) window.KIXUZ_DB.darKix(pid, 1).catch(() => {});
+        renderWall();
+      });
+
+      card.querySelector('.btn-del-post')?.addEventListener('click', () => {
+        const filtrados = readLocalPosts().filter(x => String(x.id) !== String(pid));
+        saveLocalPosts(filtrados);
+        if (window.KIXUZ_DB?.eliminarPost) window.KIXUZ_DB.eliminarPost(pid).catch(() => {});
+        renderWall();
+      });
+
+      card.querySelector('.comment-form')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const input = card.querySelector('.comment-input');
+        const texto = input.value.trim();
+        if (!texto) return;
+        const all = readLocalPosts();
+        const target = all.find(x => String(x.id) === String(pid));
+        if (!target) return;
+        target.respuestas = Array.isArray(target.respuestas) ? target.respuestas : [];
+        target.respuestas.push({
+          autor: `${activeChar.nombre} (${normHandle(activeChar.handle)})`,
+          texto,
+          creadoEn: Date.now()
+        });
+        saveLocalPosts(all);
+        if (window.KIXUZ_DB?.agregarRespuestaPost) {
+          window.KIXUZ_DB.agregarRespuestaPost(pid, { autor: activeChar.nombre, texto }).catch(() => {});
+        }
+        input.value = '';
+        renderWall();
+      });
+    });
+  }
+
+  function addStatEditorRow(containerId, nombre = '', nivel = 50) {
+    const cont = document.getElementById(containerId);
+    const row = document.createElement('div');
+    row.className = 'stat-edit-row';
+    row.innerHTML = `
+      <input type="text" class="kixuz-input stat-name" placeholder="Nombre" value="${esc(nombre)}">
+      <input type="number" min="1" max="100" class="kixuz-input stat-val" value="${Math.max(1, Math.min(100, Number(nivel) || 50))}">
+      <button type="button" class="icon-btn stat-rem" title="Quitar">✕</button>
+    `;
+    row.querySelector('.stat-rem').addEventListener('click', () => row.remove());
+    cont.appendChild(row);
+  }
+
+  function openEditInfoModal() {
+    if (!isOwnProfile()) return;
+    const c = viewedChar;
+    document.getElementById('editNombre').value = c.nombre || '';
+    document.getElementById('editEspecie').value = c.especie || '';
+    document.getElementById('editGenero').value = c.genero || '';
+    document.getElementById('editEdad').value = c.edad || '';
+    document.getElementById('editOcupacion').value = c.ocupacion || '';
+    document.getElementById('editEstadoSentimental').value = c.estadoSentimental || '';
+    document.getElementById('editParejaHandle').value = c.pareja || c.estadoSentimentalHandle || '';
+    document.getElementById('editBio').value = c.bio || '';
+
+    const skillsCont = document.getElementById('editSkillsRows');
+    skillsCont.innerHTML = '';
+    (Array.isArray(c.habilidades) ? c.habilidades : []).forEach(s =>
+      addStatEditorRow('editSkillsRows', s.nombre, s.nivel ?? s.valor ?? 50)
+    );
+
+    const weaksCont = document.getElementById('editWeakRows');
+    weaksCont.innerHTML = '';
+    (Array.isArray(c.debilidades) ? c.debilidades : []).forEach(w =>
+      addStatEditorRow('editWeakRows', w.nombre, w.nivel ?? w.valor ?? 50)
+    );
+
+    document.getElementById('editInfoModal').classList.add('open');
+  }
+
+  function openEditImagesModal() {
+    if (!isOwnProfile()) return;
+    draftImages = {
+      avatar: viewedChar.avatar || '',
+      banner: viewedChar.banner || '',
+      fondo: viewedChar.fondo || ''
+    };
+    document.getElementById('fileAvatarInput').value = '';
+    document.getElementById('fileBannerInput').value = '';
+    document.getElementById('fileBgInput').value = '';
+    document.getElementById('editImagesModal').classList.add('open');
+  }
+
+  async function persistCharacterUpdate(updated) {
+    viewedChar = { ...viewedChar, ...updated };
+    if (window.KIXUZ_ACTIVE_CHAR && normHandle(window.KIXUZ_ACTIVE_CHAR.handle) === normHandle(viewedChar.handle)) {
+      window.KIXUZ_ACTIVE_CHAR = viewedChar;
+      localStorage.setItem('kixuz_personaje_activo', JSON.stringify(viewedChar));
+    }
+    try {
+      const lista = JSON.parse(localStorage.getItem('kixuz_subpersonajes') || '[]');
+      const idx = lista.findIndex(p => normHandle(p.handle) === normHandle(viewedChar.handle));
+      if (idx >= 0) lista[idx] = { ...lista[idx], ...viewedChar };
+      else lista.push(viewedChar);
+      localStorage.setItem('kixuz_subpersonajes', JSON.stringify(lista));
+    } catch {}
+
+    if (window.KIXUZ_DB?.guardarSubpersonaje) {
+      try { await window.KIXUZ_DB.guardarSubpersonaje(viewedChar); } catch {}
+    }
+    renderProfileSidebar();
+    renderWall();
+  }
+
+  document.getElementById('btnAddSkillRow').addEventListener('click', () => addStatEditorRow('editSkillsRows', '', 50));
+  document.getElementById('btnAddWeakRow').addEventListener('click', () => addStatEditorRow('editWeakRows', '', 50));
+  document.getElementById('closeEditInfoModal').addEventListener('click', () => document.getElementById('editInfoModal').classList.remove('open'));
+  document.getElementById('cancelEditInfoModal').addEventListener('click', () => document.getElementById('editInfoModal').classList.remove('open'));
+
+  document.getElementById('saveEditInfoModal').addEventListener('click', async () => {
+    if (!isOwnProfile()) return;
+    const readStats = id => Array.from(document.querySelectorAll(`#${id} .stat-edit-row`)).map(r => ({
+      nombre: r.querySelector('.stat-name').value.trim(),
+      nivel: Math.max(1, Math.min(100, Number(r.querySelector('.stat-val').value) || 50))
+    })).filter(x => x.nombre);
+
+    await persistCharacterUpdate({
+      nombre: document.getElementById('editNombre').value.trim() || viewedChar.nombre,
+      especie: document.getElementById('editEspecie').value.trim(),
+      genero: document.getElementById('editGenero').value.trim(),
+      edad: document.getElementById('editEdad').value.trim(),
+      ocupacion: document.getElementById('editOcupacion').value.trim(),
+      estadoSentimental: document.getElementById('editEstadoSentimental').value,
+      pareja: normHandle(document.getElementById('editParejaHandle').value),
+      bio: document.getElementById('editBio').value.trim(),
+      habilidades: readStats('editSkillsRows'),
+      debilidades: readStats('editWeakRows')
+    });
+    document.getElementById('editInfoModal').classList.remove('open');
+  });
+
+  document.getElementById('closeEditImagesModal').addEventListener('click', () => document.getElementById('editImagesModal').classList.remove('open'));
+  document.getElementById('cancelEditImagesModal').addEventListener('click', () => document.getElementById('editImagesModal').classList.remove('open'));
+
+  document.getElementById('fileAvatarInput').addEventListener('change', async e => {
+    const f = e.target.files?.[0];
+    if (f) draftImages.avatar = await compressImage(f, 420, 0.8);
+  });
+  document.getElementById('fileBannerInput').addEventListener('change', async e => {
+    const f = e.target.files?.[0];
+    if (f) draftImages.banner = await compressImage(f, 1100, 0.78);
+  });
+  document.getElementById('fileBgInput').addEventListener('change', async e => {
+    const f = e.target.files?.[0];
+    if (f) draftImages.fondo = await compressImage(f, 1280, 0.72);
+  });
+
+  document.getElementById('clearAvatarBtn').addEventListener('click', () => { draftImages.avatar = ''; });
+  document.getElementById('clearBannerBtn').addEventListener('click', () => { draftImages.banner = ''; });
+  document.getElementById('clearBgBtn').addEventListener('click', () => { draftImages.fondo = ''; });
+
+  document.getElementById('saveEditImagesModal').addEventListener('click', async () => {
+    if (!isOwnProfile()) return;
+    await persistCharacterUpdate({
+      avatar: draftImages.avatar,
+      banner: draftImages.banner,
+      fondo: draftImages.fondo
+    });
+    document.getElementById('editImagesModal').classList.remove('open');
+  });
+
+  document.getElementById('btnPublishWallPost').addEventListener('click', async () => {
+    const input = document.getElementById('wallPostInput');
+    const univInput = document.getElementById('wallUniverseInput');
+    const contenido = input.value.trim();
+    if (!contenido) return;
+
+    const author = getActiveChar();
+    const muroH = normHandle(viewedChar.handle);
+    const universo = univInput.value.trim();
+
+    const nuevoPost = {
+      id: 'local_' + Date.now(),
+      autorNombre: author.nombre,
+      autorHandle: normHandle(author.handle),
+      autorAvatar: author.avatar || '',
+      muroHandle: muroH,
+      muroNombre: viewedChar.nombre || '',
+      contenido,
+      universo,
+      kixiz: 0,
+      respuestas: [],
+      creadoEn: Date.now()
+    };
+
+    const all = readLocalPosts();
+    all.unshift(nuevoPost);
+    saveLocalPosts(all);
+
+    if (window.KIXUZ_DB?.publicarPost) {
+      try {
+        await window.KIXUZ_DB.publicarPost({
+          contenido,
+          universo,
+          muroHandle: muroH,
+          muroNombre: viewedChar.nombre || ''
+        });
+      } catch {}
+    }
+
+    input.value = '';
+    univInput.value = '';
+    renderWall();
+  });
+
+  document.querySelectorAll('.filter-chip[data-sort]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-chip[data-sort]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      sortMode = btn.dataset.sort;
+      renderWall();
+    });
+  });
+
+  async function resolveViewedCharacter() {
+    const paramH = getCharParam();
+    if (paramH) {
+      if (window.KIXUZ_DB?.buscarPersonajePublico) {
+        try {
+          const found = await window.KIXUZ_DB.buscarPersonajePublico(paramH);
+          if (found) {
+            viewedChar = window.KIXUZ_DB.normalizarFichaPersonaje ? window.KIXUZ_DB.normalizarFichaPersonaje(found) : found;
+            renderProfileSidebar();
+            renderWall();
+            return;
+          }
+        } catch {}
+      }
+      viewedChar = { nombre: paramH.replace(/^@/, ''), handle: paramH, habilidades: [], debilidades: [] };
+      renderProfileSidebar();
+      renderWall();
+      return;
+    }
+
+    viewedChar = getActiveChar();
+    renderProfileSidebar();
+    renderWall();
+  }
+
+  window.addEventListener('DOMContentLoaded', resolveViewedCharacter);
+  window.addEventListener('kixuz:personajes-actualizados', resolveViewedCharacter);
+  window.addEventListener('kixuz:sesion-actualizada', resolveViewedCharacter);
+})();
+</script>
 </body>
 </html>
