@@ -2,220 +2,122 @@
     const STORAGE_KEY = 'kixuz_theme';
     const root = document.documentElement;
 
-    const style = document.createElement('style');
-    style.id = 'kixuz-theme-switch-styles';
-    style.textContent = `
-        /* Ocultar botones o íconos viejos de tema para evitar duplicados */
-        .kixuz-theme-btn,
-        .kixuz-theme-toggle,
-        .kixuz-theme-toggle-btn,
-        .kixuz-theme-switch-wrap,
-        #kixuzThemeBtn,
-        #kixuzThemeToggle,
-        #kixuzThemeToggleBtn,
-        .theme-icon,
-        .theme-label {
-            display: none !important;
-        }
-
-        /* Interruptor deslizante con SVG integrados */
-        .kixuz-svg-switch {
-            position: relative;
-            width: 56px;
-            height: 28px;
-            border-radius: 999px;
-            background: #23123D;
-            border: 1.5px solid rgba(108, 60, 224, 0.75);
-            padding: 0 7px;
-            display: inline-flex !important;
-            align-items: center;
-            justify-content: space-between;
-            cursor: pointer;
-            flex-shrink: 0;
-            outline: none;
-            box-sizing: border-box;
-            transition: background 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
-        }
-
-        .kixuz-svg-switch:hover {
-            border-color: var(--acento, #2DD4C4);
-            box-shadow: 0 0 10px rgba(45, 212, 196, 0.25);
-        }
-
-        .kixuz-svg-switch svg {
-            width: 13px;
-            height: 13px;
-            z-index: 1;
-            pointer-events: none;
-            flex-shrink: 0;
-            transition: opacity 0.25s ease, transform 0.25s ease, color 0.25s ease;
-        }
-
-        .kixuz-svg-switch .svg-sun {
-            color: #FBBF24;
-            opacity: 0.45;
-            transform: scale(0.9);
-        }
-
-        .kixuz-svg-switch .svg-moon {
-            color: #2DD4C4;
-            opacity: 1;
-            transform: scale(1);
-        }
-
-        .kixuz-svg-thumb {
-            position: absolute;
-            top: 3px;
-            left: 3px;
-            width: 19px;
-            height: 19px;
-            border-radius: 50%;
-            background: #EDE7E0;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
-            z-index: 2;
-            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.28s ease;
-        }
-
-        html[data-theme="light"] .kixuz-svg-switch {
-            background: #E2D9F3;
-            border-color: rgba(108, 60, 224, 0.55);
-        }
-
-        html[data-theme="light"] .kixuz-svg-switch .svg-sun {
-            color: #D97706;
-            opacity: 1;
-            transform: scale(1);
-        }
-
-        html[data-theme="light"] .kixuz-svg-switch .svg-moon {
-            color: #6C3CE0;
-            opacity: 0.4;
-            transform: scale(0.9);
-        }
-
-        html[data-theme="light"] .kixuz-svg-thumb {
-            transform: translateX(27px);
-            background: #6C3CE0;
-        }
-
-        html[data-theme="light"] {
-            --bg-principal: #EDE7E0;
-            --bg: #EDE7E0;
-            --texto: #150A24;
-            --bg-secundario: #6C3CE0;
-            --acento: #0E8F82;
-            --accent: #0E8F82;
-            --bg-tarjeta: rgba(255, 255, 255, 0.88);
-            --tarjeta: rgba(255, 255, 255, 0.88);
-            --card: #FFFFFF;
-            --card-2: #F4EFEA;
-            --borde: rgba(108, 60, 224, 0.28);
-            --border: rgba(108, 60, 224, 0.28);
-            --muted: rgba(21, 10, 36, 0.68);
-        }
-
-        html[data-theme="light"] body {
-            background-color: #EDE7E0 !important;
-            color: #150A24 !important;
-        }
-
-        html[data-theme="light"] header {
-            background-color: rgba(237, 231, 224, 0.95) !important;
-            border-bottom-color: rgba(108, 60, 224, 0.25) !important;
-        }
-
-        html[data-theme="light"] input,
-        html[data-theme="light"] textarea,
-        html[data-theme="light"] select {
-            background-color: rgba(255, 255, 255, 0.92) !important;
-            color: #150A24 !important;
-        }
-
-        html[data-theme="light"] .kixuz-chat-sidebar {
-            background-color: rgba(237, 231, 224, 0.98) !important;
-            color: #150A24 !important;
-        }
-    `;
-
-    if (!document.getElementById('kixuz-theme-switch-styles')) {
-        document.head.appendChild(style);
-    }
-
-    function leerTema() {
+    function getTemaInicial() {
         try {
-            const guardado = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('kixuz_theme_mode');
+            const guardado = localStorage.getItem(STORAGE_KEY);
             if (guardado === 'light' || guardado === 'dark') return guardado;
         } catch {}
         return 'dark';
     }
 
     function aplicarTema(tema) {
-        const modo = tema === 'light' ? 'light' : 'dark';
-        root.setAttribute('data-theme', modo);
-        try {
-            localStorage.setItem(STORAGE_KEY, modo);
-            localStorage.setItem('kixuz_theme_mode', modo);
-        } catch {}
-
-        const sw = document.getElementById('kixuzThemeSwitch');
-        if (sw) {
-            sw.setAttribute('aria-checked', modo === 'light' ? 'true' : 'false');
-            sw.setAttribute('title', modo === 'light' ? 'Modo Claro activo (cambiar a Oscuro)' : 'Modo Oscuro activo (cambiar a Claro)');
+        root.setAttribute('data-theme', tema);
+        try { localStorage.setItem(STORAGE_KEY, tema); } catch {}
+        const btn = document.getElementById('kixuzThemeSwitch');
+        if (btn) {
+            btn.setAttribute('data-state', tema);
+            btn.setAttribute('aria-label', tema === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+            btn.setAttribute('title', tema === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
         }
-        window.dispatchEvent(new CustomEvent('kixuz:theme-changed', { detail: { theme: modo } }));
     }
 
-    function montarInterruptor() {
+    aplicarTema(getTemaInicial());
+
+    const styleId = 'kixuz-theme-switch-style';
+    if (!document.getElementById(styleId)) {
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = `
+            .kixuz-theme-switch {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 58px;
+                height: 30px;
+                padding: 0 7px;
+                border-radius: 999px;
+                border: 1px solid rgba(108, 60, 224, 0.55);
+                background: rgba(34, 17, 61, 0.95);
+                color: #EDE7E0;
+                cursor: pointer;
+                flex-shrink: 0;
+                transition: background 0.25s, border-color 0.25s;
+            }
+            html[data-theme="light"] .kixuz-theme-switch {
+                background: #EAE3F8;
+                border-color: rgba(108, 60, 224, 0.35);
+                color: #150A24;
+            }
+            .kixuz-theme-switch svg {
+                width: 14px;
+                height: 14px;
+                z-index: 1;
+                pointer-events: none;
+                transition: opacity 0.25s, color 0.25s;
+            }
+            .kixuz-theme-switch .icon-sun { color: #F59E0B; opacity: 0.55; }
+            .kixuz-theme-switch .icon-moon { color: #2DD4C4; opacity: 1; }
+            html[data-theme="light"] .kixuz-theme-switch .icon-sun { opacity: 1; }
+            html[data-theme="light"] .kixuz-theme-switch .icon-moon { color: #6C3CE0; opacity: 0.5; }
+            .kixuz-theme-switch .switch-thumb {
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: #2DD4C4;
+                box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+                transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background 0.25s;
+            }
+            html[data-theme="light"] .kixuz-theme-switch .switch-thumb {
+                transform: translateX(28px);
+                background: #6C3CE0;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    function montarSwitch() {
         const header = document.querySelector('header');
         if (!header) return;
 
-        let sw = document.getElementById('kixuzThemeSwitch');
-        if (!sw) {
-            sw = document.createElement('button');
-            sw.type = 'button';
-            sw.id = 'kixuzThemeSwitch';
-            sw.className = 'kixuz-svg-switch';
-            sw.setAttribute('role', 'switch');
-            sw.setAttribute('aria-label', 'Interruptor de modo claro y oscuro');
-            sw.innerHTML = `
-                <svg class="svg-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4"/>
-                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
-                </svg>
-                <svg class="svg-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                </svg>
-                <span class="kixuz-svg-thumb"></span>
-            `;
+        header.querySelectorAll('#themeToggle, .theme-toggle, .theme-btn, [data-theme-toggle]').forEach(el => {
+            if (el.id !== 'kixuzThemeSwitch') el.remove();
+        });
 
-            sw.addEventListener('click', () => {
-                const actual = root.getAttribute('data-theme') || leerTema();
-                aplicarTema(actual === 'light' ? 'dark' : 'light');
-            });
-        }
+        const menu = header.querySelector('.user-menu') || header;
+        if (document.getElementById('kixuzThemeSwitch')) return;
 
-        const userMenu = header.querySelector('.user-menu');
-        if (userMenu) {
-            if (sw.parentElement !== userMenu) userMenu.appendChild(sw);
-        } else if (!sw.parentElement) {
-            header.appendChild(sw);
-        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'kixuzThemeSwitch';
+        btn.className = 'kixuz-theme-switch';
+        btn.innerHTML = `
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+            <span class="switch-thumb"></span>
+        `;
 
-        aplicarTema(leerTema());
+        btn.addEventListener('click', () => {
+            const actual = root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+            aplicarTema(actual === 'dark' ? 'light' : 'dark');
+        });
+
+        menu.appendChild(btn);
+        aplicarTema(getTemaInicial());
     }
-
-    window.KIXUZ_THEME = {
-        getTheme: leerTema,
-        setTheme: aplicarTema,
-        mount: montarInterruptor
-    };
-
-    aplicarTema(leerTema());
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', montarInterruptor);
+        document.addEventListener('DOMContentLoaded', montarSwitch);
     } else {
-        montarInterruptor();
+        montarSwitch();
     }
-    window.addEventListener('load', montarInterruptor);
+    window.addEventListener('load', montarSwitch);
 })();
