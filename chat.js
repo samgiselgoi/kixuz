@@ -288,6 +288,8 @@
         const participantes = Array.from(new Set([
             ...(Array.isArray(raw.participantes) ? raw.participantes : []),
             ...(Array.isArray(raw.miembros) ? raw.miembros : []),
+            raw.creadorUid,
+            raw.destinatarioUid,
             raw.creadorHandle,
             raw.usuario
         ].map(p => normHandle(p) || normToken(p)).filter(Boolean)));
@@ -356,6 +358,7 @@
     let conversaciones = cargarLocal(idsEliminadosRecientemente);
     let chatActivoId = null;
     let unsubscribeNube = null;
+    let creandoChat = false;
 
     function montarChatUI() {
         if (!document.body) return;
@@ -519,7 +522,6 @@
             return chatActivoId ? conversaciones.find(c => String(c.id) === String(chatActivoId)) || null : null;
         }
 
-        // Identidad estricta del personaje activo actual
         function obtenerClavesPersonajeActivo() {
             const set = new Set();
             const add = v => {
@@ -547,40 +549,52 @@
             return set;
         }
 
+        function obtenerClavesPermitidasChat() {
+            const set = obtenerClavesPersonajeActivo();
+            if (window.KIXUZ_DB?.obtenerMisIdentificadores) {
+                try {
+                    window.KIXUZ_DB.obtenerMisIdentificadores().forEach(id => {
+                        const s = normToken(id);
+                        if (s) set.add(s);
+                    });
+                } catch {}
+            }
+            const uid = normToken(window.KIXUZ_DB?.auth?.currentUser?.uid || window.KIXUZ_DB?.usuarioActual?.uid || window.KIXUZ_DB?.perfilCuenta?.uid || '');
+            if (uid) set.add(uid);
+            return set;
+        }
+
         function coincideConClaves(valor, clavesSet) {
             const v = normToken(valor);
             if (!v || !clavesSet.size) return false;
             return clavesSet.has(v) || clavesSet.has(normHandle(v));
         }
 
-        // Para chats 1x1: solo el personaje implicado (sin filtrar por otros subpersonajes de la cuenta)
-        // Para grupos: los participantes incluidos en el grupo
         function esImplicado(conv) {
             if (!conv || idsEliminadosRecientemente.has(String(conv.id))) return false;
-            const pjClaves = obtenerClavesPersonajeActivo();
-            if (!pjClaves.size) return false;
+            const claves = obtenerClavesPermitidasChat();
+            if (!claves.size) return false;
 
             const participantes = [
                 ...(Array.isArray(conv.participantes) ? conv.participantes : []),
                 ...(Array.isArray(conv.miembros) ? conv.miembros : [])
             ].map(normToken).filter(x => x && x !== 'todos');
 
-            if (conv.tipo === 'privado') {
-                if (participantes.length > 0) {
-                    return participantes.some(p => coincideConClaves(p, pjClaves));
-                }
-                return coincideConClaves(conv.usuario, pjClaves) || coincideConClaves(conv.creadorHandle, pjClaves);
+            if (participantes.some(p => coincideConClaves(p, claves))) {
+                return true;
             }
-
-            if (participantes.length > 0) {
-                return participantes.some(p => coincideConClaves(p, pjClaves));
+            if (conv.creadorUid && coincideConClaves(conv.creadorUid, claves)) {
+                return true;
             }
-            return coincideConClaves(conv.usuario, pjClaves);
+            if (conv.destinatarioUid && coincideConClaves(conv.destinatarioUid, claves)) {
+                return true;
+            }
+            return coincideConClaves(conv.usuario, claves);
         }
 
         function esMensajeMio(msg) {
             if (!msg) return false;
-            const misPjClaves = obtenerClavesPersonajeActivo();
+            const misPjClaves = obtenerClavesPermitidasChat();
             const mHandle = normToken(msg.autorHandle);
             const mAutor = normToken(msg.autor);
             return Boolean((mHandle && misPjClaves.has(mHandle)) || (mAutor && misPjClaves.has(mAutor)));
@@ -677,7 +691,7 @@
             const inp = inlineDrawer.querySelector('#kixuzInlineAddInput');
             inp.focus();
 
-            const agregar = rawVal => {
+            const agregar = async rawVal => {
                 const piezas = String(rawVal || '').split(',').map(s => normHandle(s) || normToken(s)).filter(Boolean);
                 if (!piezas.length) return;
                 conv.participantes = Array.from(new Set([...(conv.participantes || []), ...piezas]));
@@ -686,6 +700,11 @@
                 cerrarInlineDrawer();
                 actualizarCabeceraConversacion(conv);
                 renderLista(searchInput.value);
+                if (window.KIXUZ_DB?.agregarParticipanteChat) {
+                    for (const pz of piezas) {
+                        try { await window.KIXUZ_DB.agregarParticipanteChat(conv.id, pz); } catch {}
+                    }
+                }
             };
 
             inlineDrawer.querySelector('#kixuzCloseDrawerBtn').addEventListener('click', cerrarInlineDrawer);
@@ -841,7 +860,10 @@
                     </div>
                     ${noLeidos > 0 ? `<span class="kixuz-unread-pill">${noLeidos}</span>` : ''}
                 `;
-                item.addEventListener('click', () => abrirConversacion(c));
+                item.addEventListener('click', () => {
+                    const actual = conversaciones.find(x => String(x.id) === String(c.id)) || c;
+                    abrirConversacion(actual);
+                });
                 chatListEl.appendChild(item);
             });
         }
@@ -857,15 +879,16 @@
         }
 
         function abrirConversacion(conv) {
-            if (!conv || !esImplicado(conv)) {
+            const actual = conv?.id ? (conversaciones.find(x => String(x.id) === String(conv.id)) || conv) : conv;
+            if (!actual || !esImplicado(actual)) {
                 volverLista();
                 return;
             }
             cerrarInlineDrawer();
-            chatActivoId = String(conv.id);
-            marcarChatComoLeido(conv);
+            chatActivoId = String(actual.id);
+            marcarChatComoLeido(actual);
             actualizarBadge();
-            actualizarCabeceraConversacion(conv);
+            actualizarCabeceraConversacion(actual);
             renderMensajes();
             listView.style.display = 'none';
             convView.style.display = 'flex';
@@ -905,6 +928,7 @@
         }
 
         async function crearNuevaConversacion() {
+            if (creandoChat) return;
             if ((newChatInput.value || '').trim()) {
                 sumarTextoComoMiembro(newChatInput.value);
                 newChatInput.value = '';
@@ -913,48 +937,68 @@
                 newChatInput.focus();
                 return;
             }
-            const tipo = chatTipoSelect.value || 'privado';
-            const destinoElegido = tipo === 'privado' ? [miembrosPendientes[0]] : [...miembrosPendientes];
-            const primer = destinoElegido[0];
-            const usuario = normHandle(primer) || primer;
-            const nombreFinal = tipo === 'grupo' ? destinoElegido.join(', ') : primer;
-            const misPjClaves = Array.from(obtenerClavesPersonajeActivo());
-            const participantes = Array.from(new Set([...misPjClaves, ...destinoElegido].filter(Boolean)));
-            const tempId = 'chat_' + Date.now();
-            const nueva = {
-                id: tempId,
-                nombre: nombreFinal,
-                usuario,
-                tipo,
-                participantes,
-                miembros: participantes,
-                mensajes: [],
-                createdAtMs: Date.now()
-            };
 
-            conversaciones.unshift(nueva);
-            guardarLocal(conversaciones, idsEliminadosRecientemente);
-            actualizarBadge();
-            miembrosPendientes = [];
-            renderMiembrosPendientes();
-            modalBackdrop.classList.remove('open');
-            abrirConversacion(nueva);
+            creandoChat = true;
+            confirmCreateBtn.textContent = 'Creando...';
 
-            if (window.KIXUZ_DB?.crearConversacionChat) {
-                try {
-                    const creada = await window.KIXUZ_DB.crearConversacionChat({
-                        nombre: nombreFinal,
-                        usuario,
-                        tipo,
-                        participantesExtra: participantes
-                    });
-                    if (creada?.id) {
-                        const oldId = nueva.id;
-                        nueva.id = String(creada.id);
-                        if (String(chatActivoId) === String(oldId)) chatActivoId = nueva.id;
-                        guardarLocal(conversaciones, idsEliminadosRecientemente);
-                    }
-                } catch {}
+            try {
+                const tipo = chatTipoSelect.value || 'privado';
+                const destinoElegido = tipo === 'privado' ? [miembrosPendientes[0]] : [...miembrosPendientes];
+                const primer = destinoElegido[0];
+                const usuario = normHandle(primer) || primer;
+                const nombreFinal = tipo === 'grupo' ? destinoElegido.join(', ') : primer;
+                const misPjClaves = Array.from(obtenerClavesPermitidasChat());
+                const participantes = Array.from(new Set([...misPjClaves, ...destinoElegido].filter(Boolean)));
+                const tempId = 'chat_' + Date.now();
+
+                const nueva = {
+                    id: tempId,
+                    nombre: nombreFinal,
+                    usuario,
+                    tipo,
+                    participantes,
+                    miembros: participantes,
+                    mensajes: [],
+                    createdAtMs: Date.now()
+                };
+
+                conversaciones.unshift(nueva);
+                guardarLocal(conversaciones, idsEliminadosRecientemente);
+                actualizarBadge();
+                miembrosPendientes = [];
+                renderMiembrosPendientes();
+                modalBackdrop.classList.remove('open');
+                abrirConversacion(nueva);
+
+                if (window.KIXUZ_DB?.crearConversacionChat) {
+                    try {
+                        let destinatarioUid = '';
+                        if (window.KIXUZ_DB?.buscarDestinatario) {
+                            const dest = await window.KIXUZ_DB.buscarDestinatario(primer);
+                            if (dest?.uid) destinatarioUid = dest.uid;
+                        }
+                        const creada = await window.KIXUZ_DB.crearConversacionChat({
+                            nombre: nombreFinal,
+                            usuario,
+                            tipo,
+                            destinatarioUid,
+                            participantesExtra: participantes
+                        });
+                        if (creada?.id) {
+                            const oldId = nueva.id;
+                            nueva.id = String(creada.id);
+                            if (Array.isArray(creada.participantes)) {
+                                nueva.participantes = creada.participantes;
+                                nueva.miembros = creada.miembros || creada.participantes;
+                            }
+                            if (String(chatActivoId) === String(oldId)) chatActivoId = nueva.id;
+                            guardarLocal(conversaciones, idsEliminadosRecientemente);
+                        }
+                    } catch {}
+                }
+            } finally {
+                creandoChat = false;
+                confirmCreateBtn.textContent = 'Crear';
             }
         }
 

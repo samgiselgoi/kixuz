@@ -131,8 +131,8 @@ window.KIXUZ_DB = {
         return ids;
     },
 
-    obtenerMisIdentificadores() {
-        const ids = this.obtenerIdentificadoresPersonajeActivo();
+    obtenerIdentificadoresCuenta() {
+        const ids = new Set();
         const miUid = normalizarId(auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "");
         if (miUid) ids.add(miUid);
 
@@ -148,6 +148,26 @@ window.KIXUZ_DB = {
                 ids.add(apodoHandle.replace(/^@/, ""));
             }
         }
+
+        try {
+            const subs = JSON.parse(localStorage.getItem("kixuz_subpersonajes") || "[]");
+            if (Array.isArray(subs)) {
+                subs.forEach(p => {
+                    const h = normalizarHandle(p?.handle || "");
+                    if (h) {
+                        ids.add(h);
+                        ids.add(h.replace(/^@/, ""));
+                    }
+                });
+            }
+        } catch {}
+
+        return ids;
+    },
+
+    obtenerMisIdentificadores() {
+        const ids = this.obtenerIdentificadoresPersonajeActivo();
+        this.obtenerIdentificadoresCuenta().forEach(x => ids.add(x));
         return ids;
     },
 
@@ -472,23 +492,41 @@ window.KIXUZ_DB = {
     },
 
     async publicarPost({ contenido, universo = "", imagen = "", muroHandle = "", muroNombre = "" }) {
-        const personaje = window.KIXUZ_ACTIVE_CHAR || { nombre: "Personaje", handle: "@rol" };
+        let personaje = window.KIXUZ_ACTIVE_CHAR;
+        if (!personaje || personaje.esPlaceholder) {
+            try {
+                personaje = JSON.parse(localStorage.getItem("kixuz_personaje_activo") || "null");
+            } catch {}
+        }
+        if (!personaje) {
+            personaje = {
+                nombre: this.perfilCuenta?.nombreMaestro || "Personaje",
+                handle: normalizarHandle(this.perfilCuenta?.nombreMaestro || "@rol")
+            };
+        }
+
+        const autorHandleNorm = normalizarHandle(personaje.handle || personaje.nombre || "@rol");
+        const muroHandleNorm = normalizarHandle(muroHandle || autorHandleNorm);
         const uid = auth?.currentUser?.uid || this.perfilCuenta?.uid || "invitado";
-        if (!configurado) return { modo: "local", autorUid: uid };
+
+        if (!configurado) {
+            return { modo: "local", autorUid: uid, autorHandle: autorHandleNorm, muroHandle: muroHandleNorm };
+        }
 
         const docRef = await addDoc(collection(db, "publicaciones"), {
-            autorNombre: personaje.nombre,
-            autorHandle: personaje.handle,
-            autorAvatar: personaje.avatar || "",
+            autorNombre: personaje.nombre || autorHandleNorm.replace(/^@/, ""),
+            autorHandle: autorHandleNorm,
+            autorAvatar: personaje.avatar || personaje.avatarData || "",
             autorUid: uid,
             uidMaestro: uid,
-            muroHandle: muroHandle || personaje.handle,
-            muroNombre: muroNombre || "",
+            muroHandle: muroHandleNorm,
+            muroNombre: muroNombre || (muroHandleNorm ? muroHandleNorm.replace(/^@/, "") : ""),
             contenido,
-            universo,
-            imagen,
+            universo: String(universo || "").trim(),
+            imagen: imagen || "",
             kixiz: 0,
             respuestas: [],
+            creadoAtMs: Date.now(),
             creadoEn: serverTimestamp()
         });
         return docRef.id;
@@ -524,8 +562,35 @@ window.KIXUZ_DB = {
         if (!configurado) return;
         const q = query(collection(db, "publicaciones"), orderBy("creadoEn", "desc"));
         return onSnapshot(q, snap => {
-            const posts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            const posts = snap.docs.map(d => {
+                const data = d.data() || {};
+                const autorHandle = normalizarHandle(data.autorHandle || data.autorNombre || "");
+                const muroHandle = normalizarHandle(data.muroHandle || autorHandle);
+                return {
+                    id: d.id,
+                    ...data,
+                    autorHandle,
+                    muroHandle
+                };
+            });
             callback(posts);
+        }, () => {
+            // Respaldo sin orderBy si algún documento no tiene creadoEn resuelto aún
+            return onSnapshot(collection(db, "publicaciones"), snap => {
+                const posts = snap.docs
+                    .map(d => {
+                        const data = d.data() || {};
+                        const autorHandle = normalizarHandle(data.autorHandle || data.autorNombre || "");
+                        const muroHandle = normalizarHandle(data.muroHandle || autorHandle);
+                        return { id: d.id, ...data, autorHandle, muroHandle };
+                    })
+                    .sort((a, b) => {
+                        const ta = a.creadoEn?.toMillis ? a.creadoEn.toMillis() : Number(a.creadoAtMs || 0);
+                        const tb = b.creadoEn?.toMillis ? b.creadoEn.toMillis() : Number(b.creadoAtMs || 0);
+                        return tb - ta;
+                    });
+                callback(posts);
+            });
         });
     },
 
@@ -534,6 +599,11 @@ window.KIXUZ_DB = {
         const pjIds = this.obtenerIdentificadoresPersonajeActivo
             ? this.obtenerIdentificadoresPersonajeActivo()
             : new Set();
+        const cuentaIds = this.obtenerIdentificadoresCuenta
+            ? this.obtenerIdentificadoresCuenta()
+            : new Set();
+        const todosMisIds = new Set([...pjIds, ...cuentaIds]);
+
         const miUid = normalizarId(auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "");
         const parts = Array.isArray(chat.participantes) ? chat.participantes.map(normalizarId).filter(Boolean) : [];
         const miembros = Array.isArray(chat.miembros) ? chat.miembros.map(normalizarId).filter(Boolean) : [];
@@ -542,15 +612,23 @@ window.KIXUZ_DB = {
         if (chat.tipo === "grupo_general" || parts.includes("todos") || miembros.includes("todos")) {
             return true;
         }
-        if (chat.tipo === "privado" || chat.tipo === "grupo" || chat.tipo === "grupo_especifico") {
-            if (pjIds.size > 0 && todosParticipantes.some(p => pjIds.has(p) || pjIds.has(p.replace(/^@/, "")))) {
-                return true;
-            }
-            if (!todosParticipantes.some(p => p.startsWith("@")) && miUid && (normalizarId(chat.creadorUid) === miUid || todosParticipantes.includes(miUid))) {
-                return true;
-            }
-            return false;
+
+        if (miUid && normalizarId(chat.creadorUid) === miUid) {
+            return true;
         }
+
+        if (todosMisIds.size > 0 && todosParticipantes.some(p => {
+            const pNorm = normalizarId(p);
+            const pHandle = normalizarHandle(p);
+            return (
+                todosMisIds.has(pNorm) ||
+                todosMisIds.has(pNorm.replace(/^@/, "")) ||
+                (pHandle && todosMisIds.has(pHandle))
+            );
+        })) {
+            return true;
+        }
+
         return false;
     },
 
@@ -560,12 +638,26 @@ window.KIXUZ_DB = {
         const esGrupalGeneral = tipo === "grupo_general";
         const esGrupalEspecifico = tipo === "grupo" || tipo === "grupo_especifico";
 
+        let destUidResuelto = normalizarId(destinatarioUid);
+        let destHandleResuelto = normalizarHandle(usuario);
+
+        if (configurado && usuario && !esGrupalGeneral && this.buscarDestinatario) {
+            try {
+                const encontrado = await this.buscarDestinatario(usuario);
+                if (encontrado) {
+                    if (!destUidResuelto && encontrado.uid) destUidResuelto = normalizarId(encontrado.uid);
+                    if (encontrado.handle) destHandleResuelto = normalizarHandle(encontrado.handle);
+                }
+            } catch {}
+        }
+
         const baseParts = [
             miUid,
             miHandle,
-            destinatarioUid,
-            normalizarHandle(usuario),
-            ...participantesExtra.map(normalizarId)
+            destUidResuelto,
+            destHandleResuelto,
+            normalizarId(usuario),
+            ...participantesExtra.map(p => normalizarHandle(p) || normalizarId(p))
         ].filter(Boolean).filter(p => p !== "todos");
 
         const participantes = esGrupalGeneral
@@ -573,8 +665,9 @@ window.KIXUZ_DB = {
             : Array.from(new Set(baseParts));
 
         const docData = {
-            nombre,
-            usuario,
+            nombre: nombre || destHandleResuelto || usuario || "Chat",
+            usuario: destHandleResuelto || usuario || "",
+            destinatarioUid: destUidResuelto || "",
             tipo: esGrupalGeneral ? "grupo_general" : (esGrupalEspecifico ? "grupo" : "privado"),
             creadorUid: miUid,
             participantes,
@@ -592,18 +685,38 @@ window.KIXUZ_DB = {
 
     async agregarParticipanteChat(chatId, nuevoParticipante) {
         if (!configurado || !chatId || chatId.startsWith("chat_")) return;
-        const limpio = normalizarId(nuevoParticipante);
+        const limpio = normalizarHandle(nuevoParticipante) || normalizarId(nuevoParticipante);
         if (!limpio) return;
-        await updateDoc(doc(db, "chats", chatId), {
-            miembros: arrayUnion(limpio),
-            participantes: arrayUnion(limpio)
-        });
+        let extraUid = "";
+        try {
+            const dest = await this.buscarDestinatario(nuevoParticipante);
+            if (dest?.uid) extraUid = normalizarId(dest.uid);
+        } catch {}
+        const updates = extraUid
+            ? { miembros: arrayUnion(limpio, extraUid), participantes: arrayUnion(limpio, extraUid) }
+            : { miembros: arrayUnion(limpio), participantes: arrayUnion(limpio) };
+        await updateDoc(doc(db, "chats", chatId), updates);
     },
 
     async guardarMensajesChat(chatId, mensajes) {
         if (!configurado || !chatId || chatId.startsWith("chat_")) return;
-        await updateDoc(doc(db, "chats", chatId), {
-            mensajes,
+        const refDoc = doc(db, "chats", chatId);
+        let finales = Array.isArray(mensajes) ? mensajes : [];
+        try {
+            const snap = await getDoc(refDoc);
+            if (snap.exists()) {
+                const remotos = Array.isArray(snap.data()?.mensajes) ? snap.data().mensajes : [];
+                const mapa = new Map();
+                [...remotos, ...finales].forEach((m, idx) => {
+                    if (!m || typeof m !== "object") return;
+                    const key = String(m.id || `${m.autorHandle || m.autor || ""}_${m.ts || ""}_${m.texto || ""}_${idx}`);
+                    if (!mapa.has(key)) mapa.set(key, m);
+                });
+                finales = Array.from(mapa.values()).sort((a, b) => Number(a?.ts || 0) - Number(b?.ts || 0));
+            }
+        } catch {}
+        await updateDoc(refDoc, {
+            mensajes: finales,
             actualizadoEn: serverTimestamp()
         });
     },
