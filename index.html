@@ -259,6 +259,64 @@
                 try { localStorage.setItem(POSTS_KEY, JSON.stringify(arr.slice(0, 200))); } catch {}
             }
 
+            function fusionarPostsConRemotos(remotos) {
+                if (!Array.isArray(remotos)) return;
+                const locales = leerPosts();
+                const mapa = new Map();
+
+                remotos.forEach(rp => {
+                    if (!rp || !rp.id) return;
+                    const ts = rp.creadoEn?.toMillis ? rp.creadoEn.toMillis() : Number(rp.creadoAtMs || rp.creadoEn || Date.now());
+                    mapa.set(String(rp.id), {
+                        ...rp,
+                        id: String(rp.id),
+                        autorNombre: rp.autorNombre || 'Personaje',
+                        autorHandle: normH(rp.autorHandle || rp.autorNombre || ''),
+                        muroHandle: normH(rp.muroHandle || rp.autorHandle || ''),
+                        contenido: rp.contenido || '',
+                        universo: rp.universo || '',
+                        modo: rp.modo === 'OC' ? 'OC' : 'IC',
+                        kixiz: Number(rp.kixiz) || 0,
+                        respuestas: Array.isArray(rp.respuestas) ? rp.respuestas : [],
+                        creadoEn: ts
+                    });
+                });
+
+                locales.forEach(lp => {
+                    if (!lp || !lp.id) return;
+                    const idStr = String(lp.id);
+                    if (idStr.startsWith('post_')) {
+                        // Si ya existe un post remoto con el mismo autorHandle y contenido cercano, no duplicar
+                        const dup = Array.from(mapa.values()).find(m =>
+                            normH(m.autorHandle) === normH(lp.autorHandle) &&
+                            String(m.contenido || '').trim() === String(lp.contenido || '').trim() &&
+                            Math.abs(Number(m.creadoEn || 0) - Number(lp.creadoEn || 0)) < 120000
+                        );
+                        if (!dup) {
+                            mapa.set(idStr, lp);
+                        }
+                    } else if (!mapa.has(idStr)) {
+                        mapa.set(idStr, lp);
+                    }
+                });
+
+                const ordenados = Array.from(mapa.values()).sort((a, b) => Number(b.creadoEn || 0) - Number(a.creadoEn || 0));
+                guardarPosts(ordenados);
+                renderFeed();
+            }
+
+            let unsubIndexPosts = null;
+            function conectarFirestoreIndex() {
+                if (typeof unsubIndexPosts === 'function') {
+                    try { unsubIndexPosts(); } catch {}
+                }
+                if (window.KIXUZ_DB?.escucharPosts) {
+                    try {
+                        unsubIndexPosts = window.KIXUZ_DB.escucharPosts(fusionarPostsConRemotos);
+                    } catch {}
+                }
+            }
+
             function actualizarBadge() {
                 const actor = window.KIXUZ_INTERACCIONES?.obtenerActorActual
                     ? window.KIXUZ_INTERACCIONES.obtenerActorActual()
@@ -378,6 +436,19 @@
                 ta.value = '';
                 document.getElementById('targetWallInput').value = '';
                 renderFeed();
+
+                if (window.KIXUZ_DB?.publicarPost) {
+                    window.KIXUZ_DB.publicarPost({
+                        contenido,
+                        universo,
+                        muroHandle
+                    }).then(docId => {
+                        if (docId && typeof docId === 'string') {
+                            const updated = leerPosts().map(p => p.id === nuevoPost.id ? { ...p, id: docId } : p);
+                            guardarPosts(updated);
+                        }
+                    }).catch(() => {});
+                }
             });
 
             window.addEventListener('kixuz:personajes-actualizados', () => {
@@ -387,13 +458,17 @@
             window.addEventListener('kixuz:sesion-actualizada', () => {
                 actualizarBadge();
                 renderFeed();
+                conectarFirestoreIndex();
             });
             document.addEventListener('DOMContentLoaded', () => {
                 actualizarBadge();
                 renderFeed();
+                conectarFirestoreIndex();
             });
+            window.addEventListener('load', conectarFirestoreIndex);
             actualizarBadge();
             renderFeed();
+            conectarFirestoreIndex();
         })();
     </script>
 </body>

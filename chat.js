@@ -288,20 +288,22 @@
         const participantes = Array.from(new Set([
             ...(Array.isArray(raw.participantes) ? raw.participantes : []),
             ...(Array.isArray(raw.miembros) ? raw.miembros : []),
-            raw.creadorUid,
-            raw.destinatarioUid,
             raw.creadorHandle,
             raw.usuario
         ].map(p => normHandle(p) || normToken(p)).filter(Boolean)));
+
+        const tipoNorm = raw.tipo === 'grupo_general'
+            ? 'grupo_general'
+            : (raw.tipo === 'grupo' || raw.tipo === 'grupo_especifico' ? 'grupo' : 'privado');
 
         return {
             ...raw,
             id,
             nombre,
             usuario,
-            tipo: raw.tipo === 'grupo' ? 'grupo' : 'privado',
+            tipo: tipoNorm,
             participantes,
-            miembros: participantes,
+            miembros: tipoNorm === 'grupo_general' ? ['todos'] : participantes,
             mensajes: msgs
         };
     }
@@ -323,7 +325,7 @@
                         ...prev,
                         ...normConv,
                         participantes: parts,
-                        miembros: parts,
+                        miembros: normConv.tipo === 'grupo_general' ? ['todos'] : parts,
                         mensajes: msgs
                     });
                 }
@@ -431,12 +433,15 @@
                 <label for="kixuzModalChatTipo">Modalidad</label>
                 <select id="kixuzModalChatTipo">
                     <option value="privado">1×1 Privado</option>
-                    <option value="grupo">Grupo</option>
+                    <option value="grupo">Grupo (Solo incluidos)</option>
+                    <option value="grupo_general">Grupo General (Todos)</option>
                 </select>
-                <label for="kixuzModalNewChatInput">Agregar @usuario (tocá Enter para sumar)</label>
-                <input type="text" id="kixuzModalNewChatInput" placeholder="Ej. @personaje2 y presioná Enter..." autocomplete="off">
-                <div class="kixuz-added-members-box" id="kixuzAddedMembersBox"></div>
-                <div class="kixuz-quick-handles" id="kixuzQuickHandles"></div>
+                <div id="kixuzModalMembersSection">
+                    <label for="kixuzModalNewChatInput">Agregar @usuario (tocá Enter para sumar)</label>
+                    <input type="text" id="kixuzModalNewChatInput" placeholder="Ej. @personaje2 y presioná Enter..." autocomplete="off">
+                    <div class="kixuz-added-members-box" id="kixuzAddedMembersBox"></div>
+                    <div class="kixuz-quick-handles" id="kixuzQuickHandles"></div>
+                </div>
                 <div class="kixuz-chat-modal-actions">
                     <button type="button" class="kixuz-modal-btn-create" id="kixuzConfirmCreateBtn">Crear</button>
                 </div>
@@ -453,6 +458,7 @@
         const searchInput = sidebar.querySelector('#kixuzSearchInput');
         const newChatInput = modalBackdrop.querySelector('#kixuzModalNewChatInput');
         const chatTipoSelect = modalBackdrop.querySelector('#kixuzModalChatTipo');
+        const membersSection = modalBackdrop.querySelector('#kixuzModalMembersSection');
         const confirmCreateBtn = modalBackdrop.querySelector('#kixuzConfirmCreateBtn');
         const addedMembersBox = modalBackdrop.querySelector('#kixuzAddedMembersBox');
         const quickHandlesEl = modalBackdrop.querySelector('#kixuzQuickHandles');
@@ -463,6 +469,19 @@
         const moreBtn = sidebar.querySelector('#kixuzMoreBtn');
         const moreMenu = sidebar.querySelector('#kixuzMoreMenu');
         const inlineDrawer = sidebar.querySelector('#kixuzInlineDrawer');
+
+        function actualizarVistaModalPorTipo() {
+            const tipo = chatTipoSelect.value || 'privado';
+            if (tipo === 'grupo_general') {
+                membersSection.querySelector('label').textContent = 'Nombre del grupo general';
+                newChatInput.placeholder = 'Ej. Taberna General...';
+            } else {
+                membersSection.querySelector('label').textContent = 'Agregar @usuario (tocá Enter para sumar)';
+                newChatInput.placeholder = 'Ej. @personaje2 y presioná Enter...';
+            }
+        }
+
+        chatTipoSelect.addEventListener('change', actualizarVistaModalPorTipo);
 
         function autoAjustarTextarea() {
             msgInput.style.height = 'auto';
@@ -522,11 +541,12 @@
             return chatActivoId ? conversaciones.find(c => String(c.id) === String(chatActivoId)) || null : null;
         }
 
+        // Identidad estricta del personaje activo actual
         function obtenerClavesPersonajeActivo() {
             const set = new Set();
             const add = v => {
                 const s = normToken(v);
-                if (!s) return;
+                if (!s || s === '@nuevo_personaje' || s === 'nuevo_personaje') return;
                 set.add(s);
                 if (s.startsWith('@')) set.add(s.slice(1));
                 else set.add('@' + s.replace(/\s+/g, '_'));
@@ -549,18 +569,15 @@
             return set;
         }
 
-        function obtenerClavesPermitidasChat() {
-            const set = obtenerClavesPersonajeActivo();
-            if (window.KIXUZ_DB?.obtenerMisIdentificadores) {
-                try {
-                    window.KIXUZ_DB.obtenerMisIdentificadores().forEach(id => {
-                        const s = normToken(id);
-                        if (s) set.add(s);
-                    });
-                } catch {}
-            }
+        function obtenerClavesCuentaMaestraFallback() {
+            const set = new Set();
             const uid = normToken(window.KIXUZ_DB?.auth?.currentUser?.uid || window.KIXUZ_DB?.usuarioActual?.uid || window.KIXUZ_DB?.perfilCuenta?.uid || '');
             if (uid) set.add(uid);
+            const apodo = normToken(window.KIXUZ_DB?.perfilCuenta?.nombreMaestro || '');
+            if (apodo) {
+                set.add(apodo);
+                set.add(normHandle(apodo));
+            }
             return set;
         }
 
@@ -570,34 +587,59 @@
             return clavesSet.has(v) || clavesSet.has(normHandle(v));
         }
 
+        // Privacidad estricta:
+        // - Grupo general ("grupo_general" o con "todos"): todos lo ven.
+        // - 1x1 ("privado") y grupos reducidos ("grupo"): SOLO los personajes implicados.
         function esImplicado(conv) {
             if (!conv || idsEliminadosRecientemente.has(String(conv.id))) return false;
-            const claves = obtenerClavesPermitidasChat();
-            if (!claves.size) return false;
 
-            const participantes = [
+            const participantesRaw = [
                 ...(Array.isArray(conv.participantes) ? conv.participantes : []),
                 ...(Array.isArray(conv.miembros) ? conv.miembros : [])
-            ].map(normToken).filter(x => x && x !== 'todos');
+            ].map(normToken).filter(Boolean);
 
-            if (participantes.some(p => coincideConClaves(p, claves))) {
+            if (conv.tipo === 'grupo_general' || participantesRaw.includes('todos')) {
                 return true;
             }
-            if (conv.creadorUid && coincideConClaves(conv.creadorUid, claves)) {
-                return true;
+
+            const pjClaves = obtenerClavesPersonajeActivo();
+            const cuentaClaves = obtenerClavesCuentaMaestraFallback();
+            const participantes = participantesRaw.filter(x => x !== 'todos');
+
+            // Si el chat tiene @handles definidos, exigir que coincida con el personaje activo actual
+            const handlesEnChat = participantes.filter(p => p.startsWith('@'));
+            if (handlesEnChat.length > 0 && pjClaves.size > 0) {
+                return handlesEnChat.some(h => coincideConClaves(h, pjClaves));
             }
-            if (conv.destinatarioUid && coincideConClaves(conv.destinatarioUid, claves)) {
-                return true;
+
+            // Si hay personaje activo, validar estrictamente contra ese personaje
+            if (pjClaves.size > 0) {
+                if (participantes.some(p => coincideConClaves(p, pjClaves))) return true;
+                if (conv.creadorHandle && coincideConClaves(conv.creadorHandle, pjClaves)) return true;
+                return coincideConClaves(conv.usuario, pjClaves);
             }
-            return coincideConClaves(conv.usuario, claves);
+
+            // Solo si no hay ningún sub-personaje activo, validar contra la Cuenta Maestra
+            if (cuentaClaves.size > 0) {
+                if (participantes.some(p => coincideConClaves(p, cuentaClaves))) return true;
+                if (conv.creadorUid && coincideConClaves(conv.creadorUid, cuentaClaves)) return true;
+                if (conv.destinatarioUid && coincideConClaves(conv.destinatarioUid, cuentaClaves)) return true;
+                return coincideConClaves(conv.usuario, cuentaClaves);
+            }
+
+            return false;
         }
 
         function esMensajeMio(msg) {
             if (!msg) return false;
-            const misPjClaves = obtenerClavesPermitidasChat();
+            const misPjClaves = obtenerClavesPersonajeActivo();
             const mHandle = normToken(msg.autorHandle);
             const mAutor = normToken(msg.autor);
-            return Boolean((mHandle && misPjClaves.has(mHandle)) || (mAutor && misPjClaves.has(mAutor)));
+            if (misPjClaves.size > 0) {
+                return Boolean((mHandle && misPjClaves.has(mHandle)) || (mAutor && misPjClaves.has(mAutor)));
+            }
+            const cuentaClaves = obtenerClavesCuentaMaestraFallback();
+            return Boolean((mHandle && cuentaClaves.has(mHandle)) || (mAutor && cuentaClaves.has(mAutor)));
         }
 
         function contarNoLeidosDeChat(conv) {
@@ -851,12 +893,17 @@
                 const noLeidos = contarNoLeidosDeChat(c);
                 const item = document.createElement('div');
                 item.className = 'kixuz-chat-item';
-                const inicial = c.tipo === 'grupo' ? '#' : ((c.nombre || 'C').replace(/^[@#]/, '').charAt(0).toUpperCase() || 'C');
+                const esGrupal = c.tipo === 'grupo' || c.tipo === 'grupo_general';
+                const inicial = esGrupal ? '#' : ((c.nombre || 'C').replace(/^[@#]/, '').charAt(0).toUpperCase() || 'C');
+                const subEtiqueta = c.tipo === 'grupo_general'
+                    ? 'Grupo General · Todos'
+                    : (c.tipo === 'grupo' ? 'Grupo · Solo implicados' : '1×1 Privado · Solo implicados');
+
                 item.innerHTML = `
                     <div class="kixuz-chat-avatar">${esc(inicial)}</div>
                     <div class="kixuz-chat-info">
-                        <h4>${c.tipo === 'grupo' ? SVG_GROUP : SVG_LOCK}${esc(c.nombre)}</h4>
-                        <p>${ultimo ? `<strong>${esc(ultimo.autor)}:</strong> ${esc(ultimo.texto)}` : (c.tipo === 'grupo' ? 'Grupo · Solo implicados' : '1×1 Privado · Solo implicados')}</p>
+                        <h4>${esGrupal ? SVG_GROUP : SVG_LOCK}${esc(c.nombre)}</h4>
+                        <p>${ultimo ? `<strong>${esc(ultimo.autor)}:</strong> ${esc(ultimo.texto)}` : subEtiqueta}</p>
                     </div>
                     ${noLeidos > 0 ? `<span class="kixuz-unread-pill">${noLeidos}</span>` : ''}
                 `;
@@ -871,10 +918,14 @@
         function actualizarCabeceraConversacion(conv) {
             const pj = window.KIXUZ_ACTIVE_CHAR && !window.KIXUZ_ACTIVE_CHAR.esPlaceholder ? window.KIXUZ_ACTIVE_CHAR : { nombre: 'Personaje' };
             sidebar.querySelector('#kixuzConvTitle').textContent = conv.nombre || 'Chat';
-            sidebar.querySelector('#kixuzConvSub').textContent = conv.tipo === 'grupo' ? 'Grupo · Solo implicados' : '1×1 Privado · Solo implicados';
+            sidebar.querySelector('#kixuzConvSub').textContent = conv.tipo === 'grupo_general'
+                ? 'Grupo General · Todos'
+                : (conv.tipo === 'grupo' ? 'Grupo · Solo implicados' : '1×1 Privado · Solo implicados');
             sidebar.querySelector('#kixuzSpeakingAs').textContent = `Como: ${pj.nombre}`;
             const total = Array.isArray(conv.participantes) ? conv.participantes.filter(p => p && p !== 'todos').length : 0;
-            sidebar.querySelector('#kixuzMembersCount').textContent = conv.tipo === 'grupo' ? `${total} participantes` : '1×1 Privado';
+            sidebar.querySelector('#kixuzMembersCount').textContent = conv.tipo === 'grupo_general'
+                ? 'Todos'
+                : (conv.tipo === 'grupo' ? `${total} participantes` : '1×1 Privado');
             construirMenuOpciones(conv);
         }
 
@@ -929,8 +980,58 @@
 
         async function crearNuevaConversacion() {
             if (creandoChat) return;
-            if ((newChatInput.value || '').trim()) {
-                sumarTextoComoMiembro(newChatInput.value);
+            const tipo = chatTipoSelect.value || 'privado';
+            const rawInput = (newChatInput.value || '').trim();
+
+            if (tipo === 'grupo_general') {
+                const nombreGeneral = rawInput || 'Grupo General';
+                creandoChat = true;
+                confirmCreateBtn.textContent = 'Creando...';
+                try {
+                    const tempId = 'chat_' + Date.now();
+                    const nueva = {
+                        id: tempId,
+                        nombre: nombreGeneral,
+                        usuario: '#general',
+                        tipo: 'grupo_general',
+                        participantes: ['todos'],
+                        miembros: ['todos'],
+                        mensajes: [],
+                        createdAtMs: Date.now()
+                    };
+                    conversaciones.unshift(nueva);
+                    guardarLocal(conversaciones, idsEliminadosRecientemente);
+                    actualizarBadge();
+                    newChatInput.value = '';
+                    miembrosPendientes = [];
+                    renderMiembrosPendientes();
+                    modalBackdrop.classList.remove('open');
+                    abrirConversacion(nueva);
+
+                    if (window.KIXUZ_DB?.crearConversacionChat) {
+                        try {
+                            const creada = await window.KIXUZ_DB.crearConversacionChat({
+                                nombre: nombreGeneral,
+                                usuario: '#general',
+                                tipo: 'grupo_general'
+                            });
+                            if (creada?.id) {
+                                const oldId = nueva.id;
+                                nueva.id = String(creada.id);
+                                if (String(chatActivoId) === String(oldId)) chatActivoId = nueva.id;
+                                guardarLocal(conversaciones, idsEliminadosRecientemente);
+                            }
+                        } catch {}
+                    }
+                } finally {
+                    creandoChat = false;
+                    confirmCreateBtn.textContent = 'Crear';
+                }
+                return;
+            }
+
+            if (rawInput) {
+                sumarTextoComoMiembro(rawInput);
                 newChatInput.value = '';
             }
             if (!miembrosPendientes.length) {
@@ -942,19 +1043,29 @@
             confirmCreateBtn.textContent = 'Creando...';
 
             try {
-                const tipo = chatTipoSelect.value || 'privado';
                 const destinoElegido = tipo === 'privado' ? [miembrosPendientes[0]] : [...miembrosPendientes];
                 const primer = destinoElegido[0];
                 const usuario = normHandle(primer) || primer;
                 const nombreFinal = tipo === 'grupo' ? destinoElegido.join(', ') : primer;
-                const misPjClaves = Array.from(obtenerClavesPermitidasChat());
-                const participantes = Array.from(new Set([...misPjClaves, ...destinoElegido].filter(Boolean)));
+
+                // Solo incluir el @handle del personaje activo + los destinatarios elegidos
+                const pjActivosHandles = Array.from(obtenerClavesPersonajeActivo()).filter(k => k.startsWith('@'));
+                const emisorHandles = pjActivosHandles.length > 0
+                    ? pjActivosHandles
+                    : Array.from(obtenerClavesCuentaMaestraFallback());
+
+                const participantes = Array.from(new Set([
+                    ...emisorHandles,
+                    ...destinoElegido.map(d => normHandle(d) || normToken(d))
+                ].filter(Boolean)));
+
                 const tempId = 'chat_' + Date.now();
 
                 const nueva = {
                     id: tempId,
                     nombre: nombreFinal,
                     usuario,
+                    creadorHandle: emisorHandles[0] || '',
                     tipo,
                     participantes,
                     miembros: participantes,
@@ -1061,7 +1172,7 @@
                             ...prev,
                             ...normRem,
                             participantes: parts,
-                            miembros: parts,
+                            miembros: normRem.tipo === 'grupo_general' ? ['todos'] : parts,
                             mensajes: msgs
                         });
                     }
@@ -1101,6 +1212,7 @@
             miembrosPendientes = [];
             renderMiembrosPendientes();
             newChatInput.value = '';
+            actualizarVistaModalPorTipo();
             renderSugerenciasRapidas();
             modalBackdrop.classList.add('open');
             setTimeout(() => { try { newChatInput.focus(); } catch {} }, 40);
@@ -1112,6 +1224,10 @@
         newChatInput.addEventListener('keydown', e => {
             if (e.key === 'Enter') {
                 e.preventDefault();
+                if ((chatTipoSelect.value || 'privado') === 'grupo_general') {
+                    crearNuevaConversacion();
+                    return;
+                }
                 if ((newChatInput.value || '').trim()) {
                     sumarTextoComoMiembro(newChatInput.value);
                     newChatInput.value = '';

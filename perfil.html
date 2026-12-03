@@ -914,6 +914,62 @@
     } catch {}
   }
 
+  function fusionarPostsPerfilConRemotos(remotos) {
+    if (!Array.isArray(remotos)) return;
+    const locales = readLocalPosts();
+    const mapa = new Map();
+
+    remotos.forEach(rp => {
+      if (!rp || !rp.id) return;
+      const ts = rp.creadoEn?.toMillis ? rp.creadoEn.toMillis() : Number(rp.creadoAtMs || rp.creadoEn || Date.now());
+      mapa.set(String(rp.id), {
+        ...rp,
+        id: String(rp.id),
+        autorNombre: rp.autorNombre || 'Personaje',
+        autorHandle: normHandle(rp.autorHandle || rp.autorNombre || ''),
+        muroHandle: normHandle(rp.muroHandle || rp.autorHandle || ''),
+        contenido: rp.contenido || '',
+        universo: rp.universo || '',
+        kixiz: Number(rp.kixiz) || 0,
+        respuestas: Array.isArray(rp.respuestas) ? rp.respuestas : [],
+        creadoEn: ts
+      });
+    });
+
+    locales.forEach(lp => {
+      if (!lp || !lp.id) return;
+      const idStr = String(lp.id);
+      if (idStr.startsWith('local_') || idStr.startsWith('post_')) {
+        const dup = Array.from(mapa.values()).find(m =>
+          normHandle(m.autorHandle) === normHandle(lp.autorHandle) &&
+          String(m.contenido || '').trim() === String(lp.contenido || '').trim() &&
+          Math.abs(Number(m.creadoEn || 0) - Number(lp.creadoEn || 0)) < 120000
+        );
+        if (!dup) {
+          mapa.set(idStr, lp);
+        }
+      } else if (!mapa.has(idStr)) {
+        mapa.set(idStr, lp);
+      }
+    });
+
+    const ordenados = Array.from(mapa.values()).sort((a, b) => Number(b.creadoEn || 0) - Number(a.creadoEn || 0));
+    saveLocalPosts(ordenados);
+    renderWall();
+  }
+
+  let unsubPerfilPosts = null;
+  function conectarFirestorePerfil() {
+    if (typeof unsubPerfilPosts === 'function') {
+      try { unsubPerfilPosts(); } catch {}
+    }
+    if (window.KIXUZ_DB?.escucharPosts) {
+      try {
+        unsubPerfilPosts = window.KIXUZ_DB.escucharPosts(fusionarPostsPerfilConRemotos);
+      } catch {}
+    }
+  }
+
   function renderWall() {
     const h = normHandle(viewedChar?.handle);
     const feedEl = document.getElementById('profileFeed');
@@ -1227,9 +1283,16 @@
     renderWall();
   }
 
-  window.addEventListener('DOMContentLoaded', resolveViewedCharacter);
+  window.addEventListener('DOMContentLoaded', () => {
+    resolveViewedCharacter();
+    conectarFirestorePerfil();
+  });
   window.addEventListener('kixuz:personajes-actualizados', resolveViewedCharacter);
-  window.addEventListener('kixuz:sesion-actualizada', resolveViewedCharacter);
+  window.addEventListener('kixuz:sesion-actualizada', () => {
+    resolveViewedCharacter();
+    conectarFirestorePerfil();
+  });
+  window.addEventListener('load', conectarFirestorePerfil);
 })();
 </script>
 </body>

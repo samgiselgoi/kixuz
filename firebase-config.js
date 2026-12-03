@@ -575,7 +575,6 @@ window.KIXUZ_DB = {
             });
             callback(posts);
         }, () => {
-            // Respaldo sin orderBy si algún documento no tiene creadoEn resuelto aún
             return onSnapshot(collection(db, "publicaciones"), snap => {
                 const posts = snap.docs
                     .map(d => {
@@ -594,38 +593,72 @@ window.KIXUZ_DB = {
         });
     },
 
+    // Privacidad estricta de chats:
+    // - Grupal general ("grupo_general" / "todos"): todos lo ven.
+    // - 1x1 ("privado") y Grupos reducidos ("grupo" / "grupo_especifico"):
+    //   SOLO los personajes/usuarios explícitamente implicados.
     esImplicadoEnChat(chat) {
         if (!chat) return false;
-        const pjIds = this.obtenerIdentificadoresPersonajeActivo
-            ? this.obtenerIdentificadoresPersonajeActivo()
-            : new Set();
-        const cuentaIds = this.obtenerIdentificadoresCuenta
-            ? this.obtenerIdentificadoresCuenta()
-            : new Set();
-        const todosMisIds = new Set([...pjIds, ...cuentaIds]);
 
-        const miUid = normalizarId(auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "");
         const parts = Array.isArray(chat.participantes) ? chat.participantes.map(normalizarId).filter(Boolean) : [];
         const miembros = Array.isArray(chat.miembros) ? chat.miembros.map(normalizarId).filter(Boolean) : [];
         const todosParticipantes = [...parts, ...miembros];
 
+        // 1. Solo los grupos generales explícitos son públicos para todos
         if (chat.tipo === "grupo_general" || parts.includes("todos") || miembros.includes("todos")) {
             return true;
         }
 
-        if (miUid && normalizarId(chat.creadorUid) === miUid) {
-            return true;
+        // Identificadores del personaje activo actual (estricto para 1x1 y grupos reducidos)
+        const pjIds = this.obtenerIdentificadoresPersonajeActivo
+            ? this.obtenerIdentificadoresPersonajeActivo()
+            : new Set();
+
+        const miUid = normalizarId(auth?.currentUser?.uid || this.usuarioActual?.uid || this.perfilCuenta?.uid || "");
+        const apodoCuenta = normalizarId(this.perfilCuenta?.nombreMaestro || "");
+        const apodoCuentaHandle = apodoCuenta ? normalizarHandle(apodoCuenta) : "";
+
+        // Tokens que representan únicamente al personaje activo (o cuenta maestra si no hay sub-personaje activo)
+        const misTokensActivos = new Set([...pjIds]);
+        if (pjIds.size === 0) {
+            if (miUid) misTokensActivos.add(miUid);
+            if (apodoCuenta) misTokensActivos.add(apodoCuenta);
+            if (apodoCuentaHandle) {
+                misTokensActivos.add(apodoCuentaHandle);
+                misTokensActivos.add(apodoCuentaHandle.replace(/^@/, ""));
+            }
         }
 
-        if (todosMisIds.size > 0 && todosParticipantes.some(p => {
+        // Separar handles (@usuario) vs UIDs en la lista de participantes del chat
+        const handlesEnChat = todosParticipantes
+            .filter(p => p.startsWith("@"))
+            .map(normalizarHandle)
+            .filter(Boolean);
+
+        // Si el chat tiene @handles definidos (lo estándar en KIXUZ), comprobar contra el personaje activo
+        if (handlesEnChat.length > 0 && pjIds.size > 0) {
+            return handlesEnChat.some(h => pjIds.has(h) || pjIds.has(h.replace(/^@/, "")));
+        }
+
+        // Si el chat fue dirigido a una Cuenta Maestra (por UID o apodo sin @handle de subpersonaje)
+        if (misTokensActivos.size > 0 && todosParticipantes.some(p => {
             const pNorm = normalizarId(p);
             const pHandle = normalizarHandle(p);
             return (
-                todosMisIds.has(pNorm) ||
-                todosMisIds.has(pNorm.replace(/^@/, "")) ||
-                (pHandle && todosMisIds.has(pHandle))
+                misTokensActivos.has(pNorm) ||
+                misTokensActivos.has(pNorm.replace(/^@/, "")) ||
+                (pHandle && misTokensActivos.has(pHandle))
             );
         })) {
+            return true;
+        }
+
+        // Respaldo: si el creador del chat coincide con creadorHandle del personaje activo o creadorUid sin sub-personaje
+        if (chat.creadorHandle && pjIds.size > 0) {
+            const ch = normalizarHandle(chat.creadorHandle);
+            if (pjIds.has(ch) || pjIds.has(ch.replace(/^@/, ""))) return true;
+        }
+        if (pjIds.size === 0 && miUid && normalizarId(chat.creadorUid) === miUid) {
             return true;
         }
 
@@ -634,7 +667,10 @@ window.KIXUZ_DB = {
 
     async crearConversacionChat({ nombre, usuario, tipo = "privado", destinatarioUid = "", participantesExtra = [] }) {
         const miUid = auth?.currentUser?.uid || this.perfilCuenta?.uid || "invitado";
-        const miHandle = normalizarHandle(window.KIXUZ_ACTIVE_CHAR?.handle || "");
+        const miHandle = normalizarHandle(
+            window.KIXUZ_ACTIVE_CHAR?.handle ||
+            (() => { try { return JSON.parse(localStorage.getItem("kixuz_personaje_activo") || "null")?.handle || ""; } catch { return ""; } })()
+        );
         const esGrupalGeneral = tipo === "grupo_general";
         const esGrupalEspecifico = tipo === "grupo" || tipo === "grupo_especifico";
 
@@ -651,14 +687,19 @@ window.KIXUZ_DB = {
             } catch {}
         }
 
-        const baseParts = [
-            miUid,
+        // Guardar solo los @handles de los personajes implicados (y UIDs solo si no hay @handle)
+        const handlesImplicados = Array.from(new Set([
             miHandle,
-            destUidResuelto,
             destHandleResuelto,
-            normalizarId(usuario),
-            ...participantesExtra.map(p => normalizarHandle(p) || normalizarId(p))
-        ].filter(Boolean).filter(p => p !== "todos");
+            ...participantesExtra.map(p => normalizarHandle(p)).filter(Boolean)
+        ].filter(Boolean)));
+
+        const uidsFallback = [
+            !miHandle ? miUid : "",
+            !destHandleResuelto ? destUidResuelto : ""
+        ].filter(Boolean);
+
+        const baseParts = [...handlesImplicados, ...uidsFallback].filter(p => p !== "todos");
 
         const participantes = esGrupalGeneral
             ? Array.from(new Set([...baseParts, "todos"]))
@@ -668,8 +709,9 @@ window.KIXUZ_DB = {
             nombre: nombre || destHandleResuelto || usuario || "Chat",
             usuario: destHandleResuelto || usuario || "",
             destinatarioUid: destUidResuelto || "",
-            tipo: esGrupalGeneral ? "grupo_general" : (esGrupalEspecifico ? "grupo" : "privado"),
             creadorUid: miUid,
+            creadorHandle: miHandle,
+            tipo: esGrupalGeneral ? "grupo_general" : (esGrupalEspecifico ? "grupo" : "privado"),
             participantes,
             miembros: esGrupalGeneral ? ["todos"] : participantes,
             mensajes: [],
@@ -687,15 +729,10 @@ window.KIXUZ_DB = {
         if (!configurado || !chatId || chatId.startsWith("chat_")) return;
         const limpio = normalizarHandle(nuevoParticipante) || normalizarId(nuevoParticipante);
         if (!limpio) return;
-        let extraUid = "";
-        try {
-            const dest = await this.buscarDestinatario(nuevoParticipante);
-            if (dest?.uid) extraUid = normalizarId(dest.uid);
-        } catch {}
-        const updates = extraUid
-            ? { miembros: arrayUnion(limpio, extraUid), participantes: arrayUnion(limpio, extraUid) }
-            : { miembros: arrayUnion(limpio), participantes: arrayUnion(limpio) };
-        await updateDoc(doc(db, "chats", chatId), updates);
+        await updateDoc(doc(db, "chats", chatId), {
+            miembros: arrayUnion(limpio),
+            participantes: arrayUnion(limpio)
+        });
     },
 
     async guardarMensajesChat(chatId, mensajes) {
