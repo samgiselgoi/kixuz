@@ -1,4 +1,6 @@
 (() => {
+    document.querySelectorAll('.chat-trigger, .chat-sidebar, .kixuz-chat-trigger, .kixuz-chat-sidebar, .kixuz-chat-modal-backdrop').forEach(el => el.remove());
+
     const STORAGE_KEY = 'kixuz_chat_conversaciones_v5';
     const ALL_CHAT_KEYS = [
         'kixuz_chats_v1',
@@ -10,7 +12,6 @@
     ];
     const STORAGE_LEIDOS = 'kixuz_chat_leidos_v1';
     const STORAGE_BORRADOS = 'kixuz_chat_eliminados_v1';
-    const STORAGE_MUTED = 'kixuz_chat_sonido_silenciado_v1';
 
     const esc = str => String(str || '')
         .replace(/&/g, '&amp;')
@@ -28,57 +29,6 @@
     const SVG_LOCK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
     const SVG_GROUP = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M16 20a5 5 0 0 1 6 0"/></svg>`;
     const SVG_MORE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`;
-    const SVG_SOUND_ON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
-    const SVG_SOUND_OFF = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
-
-    // Sistema de sonido de notificación (Web Audio API)
-    let audioCtx = null;
-    let sonidoSilenciado = false;
-    try {
-        sonidoSilenciado = localStorage.getItem(STORAGE_MUTED) === '1';
-    } catch {}
-
-    function desbloquearAudio() {
-        try {
-            if (!audioCtx) {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (Ctx) audioCtx = new Ctx();
-            }
-            if (audioCtx && audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
-        } catch {}
-    }
-
-    ['click', 'keydown', 'touchstart'].forEach(ev =>
-        document.addEventListener(ev, desbloquearAudio, { once: true, passive: true })
-    );
-
-    function reproducirSonidoMensaje() {
-        if (sonidoSilenciado) return;
-        try {
-            desbloquearAudio();
-            if (!audioCtx) return;
-
-            const ahora = audioCtx.currentTime;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(660, ahora);
-            osc.frequency.setValueAtTime(880, ahora + 0.09);
-
-            gain.gain.setValueAtTime(0.001, ahora);
-            gain.gain.exponentialRampToValueAtTime(0.14, ahora + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, ahora + 0.24);
-
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-
-            osc.start(ahora);
-            osc.stop(ahora + 0.25);
-        } catch {}
-    }
 
     const style = document.createElement('style');
     style.id = 'kixuz-chat-styles';
@@ -199,7 +149,8 @@
             border-bottom-left-radius: 3px; border-left: 3px solid var(--acento, #2DD4C4); text-align: left;
         }
         html[data-theme="light"] .kixuz-msg.other { background-color: rgba(108, 60, 224, 0.1); }
-        .kixuz-msg-time { display: block; font-size: 10.5px; opacity: 0.65; margin-top: 3px; }
+        .kixuz-msg-text { white-space: pre-wrap; }
+        .kixuz-msg-time { display: block; font-size: 10.5px; opacity: 0.65; margin-top: 4px; }
         .kixuz-msg-del { background: none; border: none; color: #ff9bb4; font-size: 11px; cursor: pointer; padding: 0 2px; flex-shrink: 0; }
         .kixuz-chat-input {
             padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
@@ -258,6 +209,82 @@
         .kixuz-modal-btn-create { background: var(--acento, #2DD4C4); color: #150A24; border: none; padding: 7px 14px; border-radius: 8px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 12.5px; cursor: pointer; }
     `;
 
+    // --- UTILIDADES DE TIEMPO UNIVERSAL Y HUSO HORARIO DEL LECTOR ---
+    function extraerTimestampMensaje(m, fallbackIdx = 0) {
+        if (!m || typeof m !== 'object') return fallbackIdx;
+        if (typeof m.ts === 'number' && Number.isFinite(m.ts) && m.ts > 0) return m.ts;
+        if (typeof m.timestamp === 'number' && Number.isFinite(m.timestamp) && m.timestamp > 0) return m.timestamp;
+        if (m.timestamp && typeof m.timestamp.toMillis === 'function') {
+            try { return m.timestamp.toMillis(); } catch {}
+        }
+        if (m.timestamp && typeof m.timestamp.seconds === 'number') {
+            return m.timestamp.seconds * 1000 + Math.floor((m.timestamp.nanoseconds || 0) / 1e6);
+        }
+        if (m.fechaISO) {
+            const parsed = Date.parse(m.fechaISO);
+            if (!Number.isNaN(parsed)) return parsed;
+        }
+        if (m.id && typeof m.id === 'string') {
+            const match = m.id.match(/(\d{12,15})/);
+            if (match) return Number(match[1]);
+        }
+        return fallbackIdx;
+    }
+
+    function normalizarYOrdenarMensajes(listaA = [], listaB = []) {
+        const combinados = [...(Array.isArray(listaA) ? listaA : []), ...(Array.isArray(listaB) ? listaB : [])];
+        const mapa = new Map();
+
+        combinados.forEach((raw, idx) => {
+            if (!raw || typeof raw !== 'object') return;
+            const ts = extraerTimestampMensaje(raw, idx + 1);
+            const idMsg = raw.id
+                ? String(raw.id)
+                : `${normToken(raw.autorHandle || raw.autor)}|${ts}|${String(raw.texto || '').trim()}`;
+
+            const normalizado = {
+                ...raw,
+                id: idMsg,
+                ts,
+                fechaISO: raw.fechaISO || (ts > 100000000000 ? new Date(ts).toISOString() : '')
+            };
+
+            if (!mapa.has(idMsg)) {
+                mapa.set(idMsg, normalizado);
+            } else {
+                const prev = mapa.get(idMsg);
+                mapa.set(idMsg, { ...prev, ...normalizado, ts: Math.min(prev.ts, normalizado.ts) });
+            }
+        });
+
+        return Array.from(mapa.values()).sort((a, b) => {
+            if (a.ts !== b.ts) return a.ts - b.ts;
+            return String(a.id).localeCompare(String(b.id));
+        });
+    }
+
+    // Formatea la hora exacta en la zona horaria local de quien está leyendo el chat
+    function formatearHoraParaLector(msg) {
+        const ts = extraerTimestampMensaje(msg, 0);
+        if (ts > 100000000000) {
+            try {
+                const fechaMsg = new Date(ts);
+                const ahora = new Date();
+                const horaLocal = fechaMsg.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const mismoDia =
+                    fechaMsg.getFullYear() === ahora.getFullYear() &&
+                    fechaMsg.getMonth() === ahora.getMonth() &&
+                    fechaMsg.getDate() === ahora.getDate();
+
+                if (mismoDia) return horaLocal;
+
+                const diaMes = fechaMsg.toLocaleDateString([], { day: '2-digit', month: '2-digit' });
+                return `${diaMes} ${horaLocal}`;
+            } catch {}
+        }
+        return msg?.hora || '';
+    }
+
     function leerArregloSeguro(key) {
         try {
             const parsed = JSON.parse(localStorage.getItem(key) || '[]');
@@ -283,7 +310,8 @@
         const id = String(raw.id || raw.convId || `chat_rec_${idx}_${Date.now()}`);
         const nombre = String(raw.nombre || raw.titulo || raw.usuario || 'Chat').trim();
         const usuario = normHandle(raw.usuario || nombre);
-        const msgs = Array.isArray(raw.mensajes) ? raw.mensajes : (Array.isArray(raw.messages) ? raw.messages : []);
+        const rawMsgs = Array.isArray(raw.mensajes) ? raw.mensajes : (Array.isArray(raw.messages) ? raw.messages : []);
+        const msgs = normalizarYOrdenarMensajes(rawMsgs);
         return { ...raw, id, nombre, usuario, tipo: raw.tipo === 'grupo' ? 'grupo' : 'privado', mensajes: msgs };
     }
 
@@ -296,11 +324,14 @@
                 const normConv = normalizarConversacion(item, kIdx * 100 + i);
                 if (!normConv || borradosSet.has(String(normConv.id))) return;
                 const prev = mapa.get(normConv.id);
-                if (!prev) mapa.set(normConv.id, normConv);
-                else {
-                    const prevMsgs = Array.isArray(prev.mensajes) ? prev.mensajes : [];
-                    const nextMsgs = Array.isArray(normConv.mensajes) ? normConv.mensajes : [];
-                    mapa.set(normConv.id, { ...prev, ...normConv, mensajes: nextMsgs.length >= prevMsgs.length ? nextMsgs : prevMsgs });
+                if (!prev) {
+                    mapa.set(normConv.id, normConv);
+                } else {
+                    mapa.set(normConv.id, {
+                        ...prev,
+                        ...normConv,
+                        mensajes: normalizarYOrdenarMensajes(prev.mensajes, normConv.mensajes)
+                    });
                 }
             });
         });
@@ -310,7 +341,9 @@
     }
 
     function guardarLocal(conversaciones, borradosSet) {
-        const activas = conversaciones.filter(c => !borradosSet.has(String(c.id)));
+        const activas = conversaciones
+            .filter(c => !borradosSet.has(String(c.id)))
+            .map(c => ({ ...c, mensajes: normalizarYOrdenarMensajes(c.mensajes) }));
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(activas));
             ALL_CHAT_KEYS.forEach(k => {
@@ -341,7 +374,6 @@
         document.querySelectorAll('.chat-trigger, .chat-sidebar, .kixuz-chat-trigger, .kixuz-chat-sidebar, .kixuz-chat-modal-backdrop').forEach(el => el.remove());
 
         let miembrosPendientes = [];
-        let totalNoLeidosPrevio = null;
 
         const trigger = document.createElement('div');
         trigger.className = 'kixuz-chat-trigger';
@@ -354,10 +386,7 @@
             <div id="kixuzListView" style="display: flex; flex-direction: column; height: 100%;">
                 <div class="kixuz-chat-header">
                     <h3>Comunicaciones</h3>
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                        <button type="button" class="kixuz-chat-icon-btn" id="kixuzSoundToggleBtn" title="${sonidoSilenciado ? 'Activar sonido' : 'Silenciar sonido'}">${sonidoSilenciado ? SVG_SOUND_OFF : SVG_SOUND_ON}</button>
-                        <button class="kixuz-chat-icon-btn" id="kixuzClose1" title="Cerrar">✕</button>
-                    </div>
+                    <button class="kixuz-chat-icon-btn" id="kixuzClose1" title="Cerrar">✕</button>
                 </div>
                 <div class="kixuz-chat-toolbar">
                     <input type="text" id="kixuzSearchInput" placeholder="Buscar chat...">
@@ -437,27 +466,18 @@
         const moreWrap = sidebar.querySelector('#kixuzMoreWrap');
         const moreBtn = sidebar.querySelector('#kixuzMoreBtn');
         const moreMenu = sidebar.querySelector('#kixuzMoreMenu');
-        const soundToggleBtn = sidebar.querySelector('#kixuzSoundToggleBtn');
 
-        soundToggleBtn?.addEventListener('click', () => {
-            sonidoSilenciado = !sonidoSilenciado;
-            try { localStorage.setItem(STORAGE_MUTED, sonidoSilenciado ? '1' : '0'); } catch {}
-            soundToggleBtn.innerHTML = sonidoSilenciado ? SVG_SOUND_OFF : SVG_SOUND_ON;
-            soundToggleBtn.title = sonidoSilenciado ? 'Activar sonido' : 'Silenciar sonido';
-            if (!sonidoSilenciado) reproducirSonidoMensaje();
-        });
-
-        function eliminarChatDefinitivo(id) {
+        async function eliminarChatDefinitivo(id) {
             const strId = String(id);
             idsEliminadosRecientemente.add(strId);
             guardarBorradosPersistentes(idsEliminadosRecientemente);
             conversaciones = conversaciones.filter(x => String(x.id) !== strId);
             guardarLocal(conversaciones, idsEliminadosRecientemente);
-            actualizarBadge(false);
+            actualizarBadge();
             if (chatActivoId === strId) volverLista();
             else renderLista(searchInput.value);
-            if (window.KIXUZ_DB?.eliminarConversacionChat && !strId.startsWith('chat_')) {
-                window.KIXUZ_DB.eliminarConversacionChat(strId).catch(() => {});
+            if (window.KIXUZ_DB?.eliminarConversacionChat) {
+                try { await window.KIXUZ_DB.eliminarConversacionChat(strId); } catch {}
             }
         }
 
@@ -537,7 +557,7 @@
         function esMensajeMio(msg) {
             if (!msg) return false;
             const misPjClaves = obtenerClavesPersonajeActivo();
-            const mHandle = normToken(msg.autorHandle);
+            const mHandle = normToken(msg.autorHandle || msg.handle);
             const mAutor = normToken(msg.autor);
             return Boolean((mHandle && misPjClaves.has(mHandle)) || (mAutor && misPjClaves.has(mAutor)));
         }
@@ -558,21 +578,12 @@
             guardarLeidos(obj);
         }
 
-        function actualizarBadge(permitirSonido = true) {
+        function actualizarBadge() {
             const total = conversaciones
                 .filter(c => esImplicado(c))
                 .reduce((acc, c) => acc + contarNoLeidosDeChat(c), 0);
             badgeEl.textContent = String(total);
             badgeEl.style.display = total > 0 ? 'flex' : 'none';
-
-            if (permitirSonido && totalNoLeidosPrevio !== null && total > totalNoLeidosPrevio) {
-                reproducirSonidoMensaje();
-            }
-            totalNoLeidosPrevio = total;
-        }
-
-        function horaCorta() {
-            try { return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
         }
 
         function construirMenuOpciones(conv) {
@@ -610,9 +621,6 @@
                 conv.miembros = Array.from(new Set([...(conv.miembros || []), h]));
                 guardarLocal(conversaciones, idsEliminadosRecientemente);
                 actualizarCabeceraConversacion(conv);
-                if (window.KIXUZ_DB?.agregarParticipanteChat && !String(conv.id).startsWith('chat_')) {
-                    window.KIXUZ_DB.agregarParticipanteChat(conv.id, h).catch(() => {});
-                }
             });
 
             moreMenu.querySelector('[data-act="remove-person"]')?.addEventListener('click', () => {
@@ -663,7 +671,7 @@
             convView.style.display = 'none';
             listView.style.display = 'flex';
             renderLista(searchInput.value);
-            actualizarBadge(false);
+            actualizarBadge();
         }
 
         function renderLista(filtro = '') {
@@ -671,7 +679,14 @@
             const texto = filtro.toLowerCase();
             const filtradas = conversaciones
                 .filter(c => esImplicado(c))
-                .filter(c => (c.nombre || '').toLowerCase().includes(texto) || (c.usuario || '').toLowerCase().includes(texto));
+                .filter(c => (c.nombre || '').toLowerCase().includes(texto) || (c.usuario || '').toLowerCase().includes(texto))
+                .sort((a, b) => {
+                    const msgsA = normalizarYOrdenarMensajes(a.mensajes);
+                    const msgsB = normalizarYOrdenarMensajes(b.mensajes);
+                    const lastA = msgsA.length ? msgsA[msgsA.length - 1].ts : extraerTimestampMensaje(a, 0);
+                    const lastB = msgsB.length ? msgsB[msgsB.length - 1].ts : extraerTimestampMensaje(b, 0);
+                    return lastB - lastA;
+                });
 
             if (!filtradas.length) {
                 chatListEl.innerHTML = `<div class="kixuz-chat-empty">Solo los personajes implicados pueden leer este chat.<br>Toca <strong>+</strong> para crear una conversación.</div>`;
@@ -679,7 +694,8 @@
             }
 
             filtradas.forEach(c => {
-                const msgs = Array.isArray(c.mensajes) ? c.mensajes : [];
+                const msgs = normalizarYOrdenarMensajes(c.mensajes);
+                c.mensajes = msgs;
                 const ultimo = msgs[msgs.length - 1];
                 const noLeidos = contarNoLeidosDeChat(c);
                 const item = document.createElement('div');
@@ -711,8 +727,9 @@
         function abrirConversacion(conv) {
             if (!conv || !esImplicado(conv)) return;
             chatActivoId = String(conv.id);
+            conv.mensajes = normalizarYOrdenarMensajes(conv.mensajes);
             marcarChatComoLeido(conv);
-            actualizarBadge(false);
+            actualizarBadge();
             actualizarCabeceraConversacion(conv);
             renderMensajes();
             listView.style.display = 'none';
@@ -728,25 +745,29 @@
                 messagesBox.innerHTML = `<div class="kixuz-chat-empty">Solo los personajes implicados pueden leer esta conversación.</div>`;
                 return;
             }
-            const msgs = Array.isArray(conv.mensajes) ? conv.mensajes : [];
+            const msgs = normalizarYOrdenarMensajes(conv.mensajes);
+            conv.mensajes = msgs;
+
             if (!msgs.length) {
                 messagesBox.innerHTML = `<div class="kixuz-chat-empty">Envía el primer mensaje.</div>`;
                 return;
             }
-            msgs.forEach((m, idx) => {
+
+            msgs.forEach(m => {
                 const esMio = esMensajeMio(m);
+                const horaLector = formatearHoraParaLector(m);
                 const div = document.createElement('div');
                 div.className = `kixuz-msg ${esMio ? 'me' : 'other'}`;
                 div.innerHTML = `
-                    <span><strong style="color:${esMio ? 'var(--acento, #2DD4C4)' : 'var(--bg-secundario, #6C3CE0)'};">${esc(m.autor)}:</strong> ${esc(m.texto)}${m.hora ? `<span class="kixuz-msg-time">${esc(m.hora)}</span>` : ''}</span>
+                    <span class="kixuz-msg-text"><strong style="color:${esMio ? 'var(--acento, #2DD4C4)' : 'var(--bg-secundario, #6C3CE0)'};">${esc(m.autor)}:</strong> ${esc(m.texto)}${horaLector ? `<span class="kixuz-msg-time">${esc(horaLector)}</span>` : ''}</span>
                     ${esMio ? `<button type="button" class="kixuz-msg-del" title="Borrar">✕</button>` : ''}
                 `;
-                div.querySelector('.kixuz-msg-del')?.addEventListener('click', () => {
-                    conv.mensajes.splice(idx, 1);
+                div.querySelector('.kixuz-msg-del')?.addEventListener('click', async () => {
+                    conv.mensajes = conv.mensajes.filter(x => x.id !== m.id);
                     guardarLocal(conversaciones, idsEliminadosRecientemente);
                     renderMensajes();
-                    if (window.KIXUZ_DB?.guardarMensajesChat && !String(conv.id).startsWith('chat_')) {
-                        window.KIXUZ_DB.guardarMensajesChat(conv.id, conv.mensajes).catch(() => {});
+                    if (window.KIXUZ_DB?.guardarMensajesChat) {
+                        try { await window.KIXUZ_DB.guardarMensajesChat(conv.id, conv.mensajes); } catch {}
                     }
                 });
                 messagesBox.appendChild(div);
@@ -754,7 +775,9 @@
             messagesBox.scrollTop = messagesBox.scrollHeight;
         }
 
-        function crearNuevaConversacion() {
+        let creandoChat = false;
+        async function crearNuevaConversacion() {
+            if (creandoChat) return;
             if ((newChatInput.value || '').trim()) {
                 sumarTextoComoMiembro(newChatInput.value);
                 newChatInput.value = '';
@@ -763,77 +786,93 @@
                 newChatInput.focus();
                 return;
             }
-            const tipo = chatTipoSelect.value || 'privado';
-            const primer = miembrosPendientes[0];
-            const usuario = normHandle(primer) || primer;
-            const nombreFinal = tipo === 'grupo' ? miembrosPendientes.join(', ') : primer;
-            const misPjClaves = Array.from(obtenerClavesPersonajeActivo());
-            const participantes = Array.from(new Set([...misPjClaves, ...miembrosPendientes].filter(Boolean)));
-            const localId = 'chat_' + Date.now();
-            const nueva = { id: localId, nombre: nombreFinal, usuario, tipo, participantes, miembros: participantes, mensajes: [] };
-            conversaciones.unshift(nueva);
-            guardarLocal(conversaciones, idsEliminadosRecientemente);
-            actualizarBadge(false);
-            const miembrosSnapshot = [...miembrosPendientes];
-            miembrosPendientes = [];
-            renderMiembrosPendientes();
-            modalBackdrop.classList.remove('open');
-            abrirConversacion(nueva);
+            creandoChat = true;
+            try {
+                const tipo = chatTipoSelect.value || 'privado';
+                const primer = miembrosPendientes[0];
+                const usuario = normHandle(primer) || primer;
+                const nombreFinal = tipo === 'grupo' ? miembrosPendientes.join(', ') : primer;
+                const misPjClaves = Array.from(obtenerClavesPersonajeActivo());
+                const participantes = Array.from(new Set([...misPjClaves, ...miembrosPendientes].filter(Boolean)));
+                const ahoraTs = Date.now();
+                const nueva = {
+                    id: 'chat_' + ahoraTs,
+                    ts: ahoraTs,
+                    nombre: nombreFinal,
+                    usuario,
+                    tipo,
+                    participantes,
+                    miembros: participantes,
+                    mensajes: []
+                };
+                conversaciones.unshift(nueva);
+                guardarLocal(conversaciones, idsEliminadosRecientemente);
+                actualizarBadge();
+                miembrosPendientes = [];
+                renderMiembrosPendientes();
+                modalBackdrop.classList.remove('open');
+                abrirConversacion(nueva);
 
-            if (window.KIXUZ_DB?.crearConversacionChat) {
-                (async () => {
+                if (window.KIXUZ_DB?.crearConversacionChat) {
                     try {
-                        let destinatarioUid = '';
-                        const extrasIds = [...miembrosSnapshot];
-                        if (window.KIXUZ_DB?.buscarDestinatario) {
-                            for (const token of miembrosSnapshot) {
-                                const encontrado = await window.KIXUZ_DB.buscarDestinatario(token);
-                                if (encontrado) {
-                                    if (!destinatarioUid && encontrado.uid) destinatarioUid = encontrado.uid;
-                                    if (encontrado.uid) extrasIds.push(encontrado.uid.toLowerCase());
-                                    if (encontrado.handle) extrasIds.push(encontrado.handle.toLowerCase());
-                                }
-                            }
-                        }
-                        const creadaNube = await window.KIXUZ_DB.crearConversacionChat({
-                            nombre: nombreFinal, usuario, tipo, destinatarioUid, participantesExtra: extrasIds
+                        const creada = await window.KIXUZ_DB.crearConversacionChat({
+                            nombre: nueva.nombre,
+                            usuario: nueva.usuario,
+                            tipo,
+                            participantesExtra: participantes
                         });
-                        if (creadaNube && creadaNube.id && creadaNube.id !== localId) {
-                            conversaciones = conversaciones.map(c => String(c.id) === localId ? { ...creadaNube } : c);
-                            if (chatActivoId === localId) chatActivoId = String(creadaNube.id);
+                        if (creada && creada.id) {
+                            const idx = conversaciones.findIndex(x => String(x.id) === String(nueva.id));
+                            if (idx >= 0) {
+                                conversaciones[idx] = {
+                                    ...conversaciones[idx],
+                                    ...creada,
+                                    mensajes: normalizarYOrdenarMensajes(conversaciones[idx].mensajes, creada.mensajes)
+                                };
+                            }
+                            if (String(chatActivoId) === String(nueva.id)) chatActivoId = String(creada.id);
                             guardarLocal(conversaciones, idsEliminadosRecientemente);
-                            actualizarCabeceraConversacion(creadaNube);
                         }
                     } catch {}
-                })();
+                }
+            } finally {
+                creandoChat = false;
             }
         }
 
-        function enviarMensaje() {
+        async function enviarMensaje() {
             const conv = obtenerChatActivo();
             if (!conv || !esImplicado(conv)) return;
             const texto = (msgInput.value || '').trim();
             if (!texto) return;
+
             const pj = window.KIXUZ_ACTIVE_CHAR && !window.KIXUZ_ACTIVE_CHAR.esPlaceholder
                 ? window.KIXUZ_ACTIVE_CHAR
                 : { nombre: 'Personaje', handle: '@personaje' };
-            conv.mensajes = Array.isArray(conv.mensajes) ? conv.mensajes : [];
-            conv.mensajes.push({
+
+            const ahora = new Date();
+            const ts = ahora.getTime();
+            const nuevoMsg = {
+                id: `msg_${ts}_${Math.random().toString(36).slice(2, 7)}`,
+                ts,
+                fechaISO: ahora.toISOString(),
                 de: 'me',
                 autor: pj.nombre,
                 autorHandle: normHandle(pj.handle),
-                hora: horaCorta(),
+                hora: ahora.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 texto
-            });
+            };
+
+            conv.mensajes = normalizarYOrdenarMensajes(conv.mensajes, [nuevoMsg]);
             marcarChatComoLeido(conv);
             guardarLocal(conversaciones, idsEliminadosRecientemente);
             msgInput.value = '';
             renderMensajes();
             renderLista(searchInput.value);
-            actualizarBadge(false);
+            actualizarBadge();
 
-            if (window.KIXUZ_DB?.guardarMensajesChat && !String(conv.id).startsWith('chat_')) {
-                window.KIXUZ_DB.guardarMensajesChat(conv.id, conv.mensajes).catch(() => {});
+            if (window.KIXUZ_DB?.guardarMensajesChat) {
+                try { await window.KIXUZ_DB.guardarMensajesChat(conv.id, conv.mensajes); } catch {}
             }
         }
 
@@ -893,58 +932,49 @@
             } else {
                 renderLista(searchInput.value);
             }
-            actualizarBadge(false);
+            actualizarBadge();
         };
 
         window.addEventListener('kixuz:personajes-actualizados', refrescarPorCambioDePersonaje);
         window.addEventListener('kixuz:sesion-actualizada', refrescarPorCambioDePersonaje);
         document.getElementById('activeCharSelect')?.addEventListener('change', () => setTimeout(refrescarPorCambioDePersonaje, 30));
 
-        // Sincronización en tiempo real con Firebase (suena si llega mensaje nuevo)
-        const conectarFirestore = () => {
-            if (window._kixuzChatFirestoreBound) return;
-            if (window.KIXUZ_DB?.activo && window.KIXUZ_DB?.escucharChats) {
-                window._kixuzChatFirestoreBound = true;
-                window.KIXUZ_DB.escucharChats(chatsNube => {
-                    const mapa = new Map();
-                    conversaciones.forEach(c => {
-                        if (c && c.id && !idsEliminadosRecientemente.has(String(c.id))) mapa.set(String(c.id), c);
-                    });
-                    chatsNube.forEach(c => {
-                        if (c && c.id && !idsEliminadosRecientemente.has(String(c.id))) {
-                            const normC = normalizarConversacion(c);
-                            if (normC) mapa.set(String(normC.id), normC);
-                        }
-                    });
-                    conversaciones = Array.from(mapa.values());
-                    guardarLocal(conversaciones, idsEliminadosRecientemente);
-
-                    if (chatActivoId) {
-                        const actualizada = obtenerChatActivo();
-                        if (actualizada && esImplicado(actualizada)) {
-                            const noLeidosEnActiva = contarNoLeidosDeChat(actualizada);
-                            if (noLeidosEnActiva > 0) {
-                                reproducirSonidoMensaje();
-                            }
-                            marcarChatComoLeido(actualizada);
-                            actualizarBadge(false);
-                            actualizarCabeceraConversacion(actualizada);
-                            renderMensajes();
-                        } else {
-                            volverLista();
-                        }
-                    } else {
-                        actualizarBadge(true);
-                        renderLista(searchInput.value);
+        if (window.KIXUZ_DB?.activo && window.KIXUZ_DB?.escucharChats) {
+            window.KIXUZ_DB.escucharChats(nubeChats => {
+                if (!Array.isArray(nubeChats)) return;
+                const mapa = new Map();
+                conversaciones.forEach(c => {
+                    if (!idsEliminadosRecientemente.has(String(c.id))) {
+                        mapa.set(String(c.id), c);
                     }
                 });
-            }
-        };
+                nubeChats.forEach(nc => {
+                    const strId = String(nc.id);
+                    if (idsEliminadosRecientemente.has(strId)) return;
+                    const prev = mapa.get(strId);
+                    mapa.set(strId, {
+                        ...prev,
+                        ...nc,
+                        id: strId,
+                        mensajes: normalizarYOrdenarMensajes(prev?.mensajes, nc.mensajes)
+                    });
+                });
+                conversaciones = Array.from(mapa.values());
+                guardarLocal(conversaciones, idsEliminadosRecientemente);
+                if (chatActivoId) {
+                    const act = obtenerChatActivo();
+                    if (act && esImplicado(act)) {
+                        marcarChatComoLeido(act);
+                        renderMensajes();
+                    }
+                } else {
+                    renderLista(searchInput.value);
+                }
+                actualizarBadge();
+            });
+        }
 
-        window.addEventListener('load', conectarFirestore);
-        setTimeout(conectarFirestore, 800);
-
-        actualizarBadge(false);
+        actualizarBadge();
         renderLista();
     }
 
